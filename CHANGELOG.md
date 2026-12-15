@@ -72,6 +72,8 @@
 
 - Release idle artifact member streams when another abort listener stops event propagation. [#19482](https://github.com/morluto/rea/pull/19482). Thanks @ShuaixinHuang.
 
+- Observe shared-signal cancellation even when another listener stops propagation. [#19606](https://github.com/morluto/rea/pull/19606). Thanks @ShuaixinHuang.
+
 - Terminate Unity LZMA decode workers when another listener stops abort propagation and dispose abort listeners on completion. [#19477](https://github.com/morluto/rea/pull/19477). Thanks @xu91102.
 
 - Honor cancellation before allocating LZ4 output, including for empty blocks. [#19438](https://github.com/morluto/rea/pull/19438). Thanks @ShuaixinHuang01.
@@ -98,6 +100,8 @@
 
 - Release oversized backing buffers while waiting for the rest of a worker's NDJSON line. [#19424](https://github.com/morluto/rea/pull/19424). Thanks @ShuaixinHuang01.
 
+- Preserve unread NDJSON bytes when iteration stops early or a malformed frame ends decoding. [#19597](https://github.com/morluto/rea/pull/19597). Thanks @ShuaixinHuang01.
+
 - Track CommonJS module-wrapper exposure through getter reads and external property stores while preserving local member-write precision. [#15021](https://github.com/morluto/rea/pull/15021). Thanks @cyanseek.
 
 - Release interruption waiters after each completed or rejected filesystem step. [#19490](https://github.com/morluto/rea/pull/19490). Thanks @ShuaixinHuang01.
@@ -107,6 +111,8 @@
 - Reject invalid provider polling delays before starting a Node.js timer. [#19615](https://github.com/morluto/rea/pull/19615). Thanks @ShuaixinHuang01.
 
 - Reject command timeouts beyond the supported timer range before launching a child process. [#19483](https://github.com/morluto/rea/pull/19483). Thanks @ShuaixinHuang01.
+
+- Report startup timeouts using the elapsed time at the first observation of expiry. [#19605](https://github.com/morluto/rea/pull/19605). Thanks @ShuaixinHuang.
 
 - Validate shared dynamic symbol names once, bound failed ELF placement attempts and retained relocations, and preserve unscanned-range uncertainty during firmware scans. [#17026](https://github.com/morluto/rea/pull/17026). Thanks @anant8140. Keep completed instruction findings on cancellation and report unread RELR tables. Reuse bounded dynamic-table recognition windows, preserve full-file string ranges in prefix scans, and observe cancellation after table jumps. Skip materializing counted-only tables and avoid copying recognition windows.
 
@@ -237,6 +243,8 @@
 - Keep update notices in ordinary full-output envelopes on terminals while preserving explicitly selected results.
 
 - Prepare portable PowerShell launcher arguments without a cmdlet pipeline and identify when argument preparation finishes in the launcher trace. [#18778](https://github.com/morluto/rea/issues/18778).
+
+- Show the new REA executable path when the installer finds that bare `rea` is missing from PATH or points to an earlier installation. [#7473](https://github.com/morluto/rea/pull/7473). Thanks @DeryFerd.
 
 - Keep Cursor Marketplace analysis commands pinned through release updates, while setup retains the latest release channel. [#17050](https://github.com/morluto/rea/pull/17050). Thanks @DeryFerd.
 
