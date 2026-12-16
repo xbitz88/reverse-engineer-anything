@@ -70,6 +70,8 @@
 
 - Evaluate large OpenCode policy files during setup and doctor, and show which file denies access to REA. [#19788](https://github.com/morluto/rea/pull/19788). Thanks @ShuaixinHuang01.
 
+- Refresh REA in large JSON launcher configurations faster while preserving unrelated settings and their original formatting. [#19823](https://github.com/morluto/rea/pull/19823). Thanks @ShuaixinHuang.
+
 - Preserve whether the REA server is enabled in Pi when setup refreshes its configuration. Doctor explains how to enable a disabled server in Pi. [#19692](https://github.com/morluto/rea/issues/19692).
 
 - Release the pending Rizin frame waiter and its timeout if cancellation listener registration fails. [#19688](https://github.com/morluto/rea/issues/19688).
@@ -204,6 +206,8 @@
 
 - Distinguish missing and mismatched run tokens in process cleanup diagnostics. [#13789](https://github.com/morluto/rea/pull/13789). Thanks @shengzhaowei.
 
+- Allow provider process cleanup to retry after a stop attempt rejects. [#19818](https://github.com/morluto/rea/pull/19818). Thanks @ShuaixinHuang.
+
 - Reduce memory used to retain bounded process diagnostics when output arrives in small chunks. [#19604](https://github.com/morluto/rea/pull/19604). Thanks @ShuaixinHuang.
 
 - Preserve replacement requests registered during a failed provider batch, so immediate retries are not failed with the original requests. [#19421](https://github.com/morluto/rea/pull/19421). Thanks @ShuaixinHuang.
@@ -250,6 +254,8 @@
 
 - Reuse inventory container readers and the retained root descriptor during release-exposure inspection, preserving selected-file identity and retryable cleanup. [#19314](https://github.com/morluto/rea/pull/19314). Thanks @xu91102.
 
+- Share one shutdown attempt during release audits so overlapping cleanup calls see the same outcome and a later call can retry after failure. [#19828](https://github.com/morluto/rea/pull/19828). Thanks @ShuaixinHuang01.
+
 - Preserve build paths from large Go linker argument lists in release-exposure audits. [#19805](https://github.com/morluto/rea/pull/19805). Thanks @ShuaixinHuang01.
 
 - Skip cancelled APK signature requests at queue handoff so the next live request can use the scan slot. [#19461](https://github.com/morluto/rea/pull/19461). Thanks @ShuaixinHuang.
@@ -291,6 +297,8 @@
 - Import the selected slice of universal Mach-O binaries in Ghidra and report file offsets in the original container. [#6392](https://github.com/morluto/rea/pull/6392). Thanks @cpruijsen.
 
 - Trace arm64 dylib loads using the process platform. When platform metadata is missing and the supported slice rankings disagree, report the load as undetermined. [#11839](https://github.com/morluto/rea/pull/11839). Thanks @djrk935.
+
+- Resolve Apple dylib dependencies through symlink targets with many path segments. [#19827](https://github.com/morluto/rea/pull/19827). Thanks @ShuaixinHuang01.
 
 - Reject invalid file ranges before slicing a cached prefix, using the same validation as direct reads. [#19431](https://github.com/morluto/rea/pull/19431). Thanks @ShuaixinHuang.
 
@@ -453,6 +461,8 @@
 - Preserve ELF library lookup order when a desktop application has a large RPATH list. [#19783](https://github.com/morluto/rea/pull/19783). Thanks @ShuaixinHuang.
 
 - Verify that desktop seed archive entries can be scanned before exporting a bundle with declared secrets. [#15242](https://github.com/morluto/rea/pull/15242). Thanks @Adolanium.
+
+- Count overlapping desktop checkpoint paths once and honor cancellation during file-only checkpoints. [#19814](https://github.com/morluto/rea/pull/19814). Thanks @ShuaixinHuang.
 
 - Keep oversized decoded Android strings available through retained pages, including the final selected string, with accurate byte-limit and continuation facts. [#18609](https://github.com/morluto/rea/pull/18609). Thanks @ShuaixinHuang01.
 
