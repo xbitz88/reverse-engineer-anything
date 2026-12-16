@@ -132,6 +132,7 @@
 
 - Keep original file digests when retrying a desktop checkpoint after a write failure. [#19844](https://github.com/morluto/rea/pull/19844). Thanks @ShuaixinHuang.
 
+- Match withheld files against one path index per desktop task draft or export. [#20127](https://github.com/morluto/rea/pull/20127) Thanks @Plastic-time.
 - Reuse line membership for large desktop text checks while preserving the first failing request and incomplete-view results. [#19888](https://github.com/morluto/rea/pull/19888). Thanks @ShuaixinHuang.
 
 - Cancel queued binary-session calls promptly while a session transition is still in progress. [#19748](https://github.com/morluto/rea/pull/19748). Thanks @ShuaixinHuang01.
@@ -247,6 +248,7 @@
 - Refuse duplicate collection templates when loading served environment state so each collection has one type definition. [#20082](https://github.com/morluto/rea/pull/20082). Thanks @sx4im.
 
 - Check for duplicate target IDs once per new pair when comparing list responses in the same collection. [#20041](https://github.com/morluto/rea/pull/20041) Thanks @Plastic-time.
+- Reuse eligible GET records across lookup paths between the same two writes when classifying recorded POST requests. [#20146](https://github.com/morluto/rea/pull/20146) Thanks @Plastic-time.
 - Defer loading analysis views on basic CLI and environment paths. Honor cancellation during asynchronous Evidence resolution and preserve earlier typed failures. [#14759](https://github.com/morluto/rea/pull/14759). Thanks @Plastic-time.
 
 - Check the most recent unplanned write before adopting an unseen entity during environment replay. [#20118](https://github.com/morluto/rea/pull/20118) Thanks @Plastic-time.
@@ -447,6 +449,8 @@
 - Run native Windows and macOS checks when a pull request changes the corresponding process helpers or their shared launch and ownership code.
 
 - Skip CI cache eviction when GitHub returns an incomplete or inconsistent cache inventory. [#19799](https://github.com/morluto/rea/pull/19799). Thanks @ShuaixinHuang.
+
+- Collect job timings for up to four workflow attempts at a time while retaining the shared deadline and newest-first report order.
 
 - Verify Windows-only test selections against Windows results when every selected test is skipped on Linux.
 
