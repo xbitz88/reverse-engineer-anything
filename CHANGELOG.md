@@ -124,6 +124,8 @@
 
 - Keep MCP stdin detached when the transport closes during startup. [#19665](https://github.com/morluto/rea/pull/19665). Thanks @ShuaixinHuang.
 
+- Honor outer owner cancellation during MCP startup and close a transport handle that arrives after cancellation.
+
 - Reuse verified output directories without repeated filesystem setup while preserving identity and collision checks. [#19367](https://github.com/morluto/rea/pull/19367). Thanks @Plyxen and @kanchanbishtt.
 
 - Include development dependencies in the source-build recovery command, even when npm is configured to omit them. [#19682](https://github.com/morluto/rea/pull/19682). Thanks @Zarl-prog.
@@ -196,6 +198,8 @@
 
 - Keep caller cancellation from being lost during a capture delay or replaced by a late Playwright result. [#19650](https://github.com/morluto/rea/pull/19650). Thanks @ShuaixinHuang01.
 
+- Preserve browser network completions and reported durations when the request start is outside the supported timestamp range.
+
 - Keep header values off in the AgentEnv skill example and explain how to protect credentials before capturing bodies. [#19391](https://github.com/morluto/rea/issues/19391). Thanks @Selene0623.
 
 - Remove URL credentials from scheme-relative JavaScript endpoints while preserving explicit ports and retaining ambiguous references as unresolved. [#19327](https://github.com/morluto/rea/pull/19327). Thanks @pedrocormann.
@@ -237,6 +241,8 @@
 - Reuse clean TShark field glossary dumps across pages and retain the warnings from each dump that reports diagnostics. [#11342](https://github.com/morluto/rea/pull/11342). Thanks @mshzy.
 
 - Preserve JSON input when a stdin stream reuses its read buffer. [#19441](https://github.com/morluto/rea/pull/19441). Thanks @ShuaixinHuang.
+
+- Cancel paused streamed JSON reads even when an earlier abort listener stops propagation, while retaining independent read and consumer failures.
 
 - Refuse Evidence and snapshot overwrites when the destination changes during staging. [#19407](https://github.com/morluto/rea/issues/19407). Thanks @PCTEJA.
 
