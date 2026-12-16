@@ -127,6 +127,8 @@
 
 - Point incomplete Swift procedure classifications to the native metadata reader when the open target has one available. [#8186](https://github.com/morluto/rea/issues/8186).
 
+- Compare scalar fields directly when borrowing immutable Evidence to reduce temporary work on large parsed results.
+
 - Stop active reverse-engineering commands and version probes when the caller cancels. [#19747](https://github.com/morluto/rea/pull/19747). Thanks @ShuaixinHuang01.
 
 - Point Objective-C class-label refusals to dispatch metadata when the current session has an available reader. [#8185](https://github.com/morluto/rea/issues/8185).
@@ -311,6 +313,8 @@
 - Resolve a retained summary's parent from the same Evidence bundle when a fresh session opens it. [#19479](https://github.com/morluto/rea/pull/19479). Thanks @ambujone.
 
 - Refuse duplicate collection templates when loading served environment state so each collection has one type definition. [#20082](https://github.com/morluto/rea/pull/20082). Thanks @sx4im.
+
+- Merge blank defaults faster for environment create contracts with many members, preserving record order. [#20256](https://github.com/morluto/rea/pull/20256). Thanks @ShuaixinHuang.
 
 - Check for duplicate target IDs once per new pair when comparing list responses in the same collection. [#20041](https://github.com/morluto/rea/pull/20041) Thanks @Plastic-time.
 - Reuse eligible GET records across lookup paths between the same two writes when classifying recorded POST requests. [#20146](https://github.com/morluto/rea/pull/20146) Thanks @Plastic-time.
