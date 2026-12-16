@@ -358,6 +358,8 @@
 
 - Avoid unnecessary fragment arrays when reading streamed JSON scalars. [#17905](https://github.com/morluto/rea/pull/17905).
 
+- Explain screenshot scope refusals using the document type and caller-approved origins. [#16732](https://github.com/morluto/rea/pull/16732). Thanks @Abhaii11.
+
 - Preserve large sets of repeated DNS questions and addresses in packet inspection when raw DNS bytes are missing, and report attribution as incomplete. [#19787](https://github.com/morluto/rea/pull/19787). Thanks @ShuaixinHuang.
 
 - Reuse clean TShark field glossary dumps across pages and retain the warnings from each dump that reports diagnostics. [#11342](https://github.com/morluto/rea/pull/11342). Thanks @mshzy.
@@ -441,6 +443,8 @@
 - Read trailing GCC debug symbol groups in Amiga Hunk load files without attributing them to a load hunk. [#19470](https://github.com/morluto/rea/pull/19470). Thanks @Plastic-time.
 
 - Mark BAML documents with unread bytes after DocumentEnd as partially decoded while retaining their parsed elements, bindings and resource references. [#18522](https://github.com/morluto/rea/pull/18522). Thanks @xu91102.
+
+- Report inconsistent Ogg Opus channel maps and header order, and flag XMA2 playback ranges beyond the encoded samples. Thanks @Afloat16. [#19623](https://github.com/morluto/rea/pull/19623)
 
 - Recognize explicitly dispatched Webpack startup entries in split-chunk bootstraps. [#19383](https://github.com/morluto/rea/pull/19383). Thanks @pedrocormann.
 
