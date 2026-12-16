@@ -537,6 +537,8 @@
 
 - Deduplicate overlapping writes within one desktop capture so identical bytes share one file and one budget charge. [#19825](https://github.com/morluto/rea/pull/19825). Thanks @ShuaixinHuang.
 
+- Limit exact desktop state queries to the requested file histories and their SQLite sidecars.
+
 - Use the Microsoft Store Claude Desktop configuration after the app moves its data to Claude-Data. [#19237](https://github.com/morluto/rea/pull/19237). Thanks @hwangsihu.
 
 - Report successful `rea capabilities` and `rea providers` results with exit code 0 when their status data includes an error report. [#19802](https://github.com/morluto/rea/pull/19802). Thanks @2SinceJuly.
@@ -554,6 +556,7 @@
 - Cancel source-map requests when a fetch host stops the abort event, and release responses that arrive after cancellation. [#19918](https://github.com/morluto/rea/pull/19918). Thanks @ShuaixinHuang01.
 
 - Accept loopback browser socket URLs in Electron target listing and page inspection. Redact socket identifiers and report incomplete transport cleanup when a listing is cancelled. [#19909](https://github.com/morluto/rea/pull/19909). Thanks @Ali-Raza-Arain.
+- Accept a loopback browser socket when attaching a browser scenario and redact its identifier in recorded Evidence. [#19945](https://github.com/morluto/rea/pull/19945). Thanks @Ali-Raza-Arain.
 
 - Keep shared browser connections usable after screenshots and observations by skipping cleanup commands for domains the session never tried to enable. [#18956](https://github.com/morluto/rea/issues/18956).
 
