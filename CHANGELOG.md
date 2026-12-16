@@ -211,6 +211,8 @@
 
 - Preserve complete MCP startup diagnostics when stderr arrives in uneven chunks, keeping package module counts accurate. [#19923](https://github.com/morluto/rea/pull/19923). Thanks @ShuaixinHuang01.
 
+- Merge portable CI test reports on Linux ARM64 to reduce delays in publishing test diagnostics and timing history.
+
 - Cancel superseded native MCP registration runs for the same pull request.
 
 - Run CI change classification and the final gate on GitHub-hosted Linux ARM64 to reduce Linux x64 queue contention.
@@ -238,6 +240,8 @@
 - Honor cancellation of queued and active UEFI analysis when another listener stops abort propagation.
 
 - Honor cancellation before allocating LZ4 output, including for empty blocks. [#19438](https://github.com/morluto/rea/pull/19438). Thanks @ShuaixinHuang01.
+
+- Overlap independent PowerShell input probes during Windows portable package verification and retain each case's diagnostics.
 
 - **Evidence publication:** Preserve hard-link publication refusals and their system codes, with destination-specific recovery and overwrite guidance only for operations that support it. ([#19508](https://github.com/morluto/rea/pull/19508)) Keep refusal recovery and retry policy with the publishing writer through cleanup and redaction.
 
