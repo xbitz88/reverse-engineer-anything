@@ -28,6 +28,8 @@
 
 - Group changed screenshot pixels into bounded regions and optionally return a diff PNG, alongside caller-selected region metrics and replayable Evidence. [#17033](https://github.com/morluto/rea/pull/17033). Thanks @anant8140.
 
+- Inspect Python wheel metadata and compare members with the wheel's RECORD digests. [#19493](https://github.com/morluto/rea/pull/19493). Thanks @UzairKhalid-crypto.
+
 - Report component metadata URLs in Maven and Gradle inventories while preserving relative declarations and redacting URL credentials. [#16859](https://github.com/morluto/rea/pull/16859). Thanks @Kazumi565.
 
 - Use YARA-X for local artifact scans when classic YARA is unavailable, while honoring explicit command selection. [#19531](https://github.com/morluto/rea/pull/19531). Thanks @cameronaaron.
@@ -62,6 +64,8 @@
 
 ### Fixes
 
+- Report the inventoried log total in EVTX `summary.events` instead of the listed page size, so paging past the end no longer claims an empty log and logs larger than one page are not under-counted. [#19863](https://github.com/morluto/rea/issues/19863).
+
 - Audit embedded source maps in extensionless Node launchers that use nested GNU `env -S` options. Report source-map coverage as unknown when an outer environment expansion can change the inner split. [#19826](https://github.com/morluto/rea/pull/19826). Thanks @ShuaixinHuang01.
 
 - Cancel gzip tar reads promptly while they wait for decompressed output, even if another abort listener stops propagation.
@@ -78,9 +82,13 @@
 
 - Evaluate large OpenCode policy files during setup and doctor, and show which file denies access to REA. [#19788](https://github.com/morluto/rea/pull/19788). Thanks @ShuaixinHuang01.
 
+- Report unexplained bytes in XAR headers and compressed tables of contents in macOS package coverage. Flag a declared TOC size that disagrees with the decoded data. [#19865](https://github.com/morluto/rea/pull/19865). Thanks @PCTEJA.
+
 - Refresh REA in large JSON launcher configurations faster while preserving unrelated settings and their original formatting. [#19823](https://github.com/morluto/rea/pull/19823). Thanks @ShuaixinHuang.
 
 - Preserve whether the REA server is enabled in Pi when setup refreshes its configuration. Doctor explains how to enable a disabled server in Pi. [#19692](https://github.com/morluto/rea/issues/19692).
+
+- Report bytes beyond the declared Nintendo DS cartridge capacity as unknown coverage while preserving the listed members. [#19860](https://github.com/morluto/rea/pull/19860). Thanks @SwintexD.
 
 - Release the pending Rizin frame waiter and its timeout if cancellation listener registration fails. [#19688](https://github.com/morluto/rea/issues/19688).
 
@@ -95,6 +103,8 @@
 - Keep oversized input schemas within the advertised limit while preserving required fields and their types. [#19793](https://github.com/morluto/rea/pull/19793). Thanks @ShuaixinHuang.
 
 - Name unavailable sides and their diagnostics in managed member comparisons. [#4516](https://github.com/morluto/rea/pull/4516). Thanks @Wendy-hub.
+
+- Report unindexed bytes after the last GGUF tensor and preserve complete range coverage for the writer’s final alignment padding. [#19862](https://github.com/morluto/rea/pull/19862). Thanks @SwintexD.
 
 - Derive Windows shortcut target extensions with the recorded path's Win32 or verbatim namespace, preserving opaque ANSI path evidence and uncertainty for ambiguous drive/URI spellings. [#10280](https://github.com/morluto/rea/pull/10280). Thanks @XiaoBinGan.
 
@@ -121,6 +131,8 @@
 - Restore automatic pull-request labeling after the title check. An hourly check also labels recently updated open pull requests that miss the title workflow, including those with merge conflicts. [#19642](https://github.com/morluto/rea/issues/19642).
 
 - Release idle artifact member streams when another abort listener stops event propagation. [#19482](https://github.com/morluto/rea/pull/19482). Thanks @ShuaixinHuang.
+
+- Report unaccounted bytes between the FIT devicetree and its external images, including incomplete reads of expected padding. [#19859](https://github.com/morluto/rea/pull/19859). Thanks @SwintexD.
 
 - Observe shared-signal cancellation even when another listener stops propagation. [#19606](https://github.com/morluto/rea/pull/19606). Thanks @ShuaixinHuang.
 
