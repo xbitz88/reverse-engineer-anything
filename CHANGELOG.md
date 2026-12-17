@@ -98,6 +98,8 @@
 
 ### Fixes
 
+- Keep values such as `--json` attached to the CLI option that takes them. [#20510](https://github.com/morluto/rea/pull/20510). Thanks @Anurag-5ingh.
+
 - Follow the visual direction of the homepage showcase when moving between tabs with the arrow keys on right-to-left pages. [#20343](https://github.com/morluto/rea/issues/20343). Thanks @Zarl-prog.
 
 - Retry failed downloads of the Node.js container image before starting native client checks.
@@ -155,6 +157,8 @@
 - Reuse exact stream lookups when paging retained qlog contributions, ranges, or final sizes.
 
 - Avoid repeated view projection lookups when identifying sortable environment array fields. [#20094](https://github.com/morluto/rea/pull/20094). Thanks @xu91102.
+
+- Report nonzero unaccounted bytes and overlapping ranges inside the Android vbmeta auxiliary block as unknown coverage while preserving verified NUL padding, parsed descriptors, and stored children. [#20363](https://github.com/morluto/rea/pull/20363). Thanks @PCTEJA.
 
 - Speed up desktop task suggestions when SQLite tables have many columns. [#19846](https://github.com/morluto/rea/pull/19846). Thanks @ShuaixinHuang.
 
@@ -264,6 +268,8 @@
 
 - Keep oversized input schemas within the advertised limit while preserving required fields and their types. [#19793](https://github.com/morluto/rea/pull/19793). Thanks @ShuaixinHuang.
 
+- Disclose ar symbol and name table members outside their leading positions instead of omitting them from the inventory with complete coverage. [#20360](https://github.com/morluto/rea/issues/20360).
+
 - Name unavailable sides and their diagnostics in managed member comparisons. [#4516](https://github.com/morluto/rea/pull/4516). Thanks @Wendy-hub.
 
 - Index native symbol names once for P/Invoke verification instead of rescanning every symbol for each import, preserving candidate order and platform-specific matching. [#20069](https://github.com/morluto/rea/pull/20069) Thanks @Plastic-time.
@@ -308,7 +314,7 @@
 
 - Keep counters independent when replaying captured creates whose field names contain slashes or collection paths. [#20032](https://github.com/morluto/rea/pull/20032). Thanks @ShuaixinHuang01.
 
-- Reuse validated manifest and occurrence IDs as you type in MCP prompts.
+- Speed up MCP suggestions for manifest and occurrence IDs by reusing validated IDs and filtering them as you type.
 
 - Speed up MCP prompt completion for Evidence, process capture, and unresolved Unknown IDs in large investigations. Capture suggestions skip unrelated workflows before parsing records.
 
@@ -378,6 +384,8 @@
 - Reduce packaged MCP startup work by omitting unused code from its runtime bundles.
 
 - Build and verify source-owned conformance fixtures once per CI run as part of reconstruction readiness.
+
+- Build the Windows OpenCode test package once through npm's packaging hook.
 
 - Preserve complete MCP startup diagnostics when stderr arrives in uneven chunks, keeping package module counts accurate. [#19923](https://github.com/morluto/rea/pull/19923). Thanks @ShuaixinHuang01.
 
