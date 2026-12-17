@@ -227,6 +227,8 @@
 
 - Preserve complete Android vbmeta coverage for verified NUL padding. Report unexplained or unexamined trailing bytes with their count and starting offset while retaining parsed descriptors and stored children. [#20058](https://github.com/morluto/rea/pull/20058) Thanks @Plastic-time.
 
+- Reuse the session lookup for retained Evidence link inspection.
+
 - Describe rejected MCP arguments against the tool's input contract when the compact schema omits nested rules.
 
 - Return an MCP Invalid Params error for malformed percent-encoding in retained Evidence resource URIs. [#20320](https://github.com/morluto/rea/pull/20320). Thanks @2SinceJuly.
@@ -302,7 +304,7 @@
 
 - Keep counters independent when replaying captured creates whose field names contain slashes or collection paths. [#20032](https://github.com/morluto/rea/pull/20032). Thanks @ShuaixinHuang01.
 
-- Speed up MCP prompt completion for Evidence, process capture, and unresolved Unknown IDs in large investigations.
+- Speed up MCP prompt completion for Evidence, process capture, and unresolved Unknown IDs in large investigations. Capture suggestions skip unrelated workflows before parsing records.
 
 - Speed up historical-source comparisons when many bundle modules share the same source, while preserving their Evidence. [#19840](https://github.com/morluto/rea/pull/19840). Thanks @ShuaixinHuang.
 
