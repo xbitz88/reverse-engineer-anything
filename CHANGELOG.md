@@ -108,6 +108,8 @@
 
 - Format JSON numbers, booleans and null directly when hashing canonical Evidence.
 
+- Reuse canonical key ordering across repeated Evidence rows with matching field layouts.
+
 - Name the type of failed GitHub request in release proposal logs.
 
 - Run the triage label checks and scheduled routing on GitHub-hosted Linux ARM64 to reduce runner waits.
@@ -236,6 +238,8 @@
 - Keep the final process capture cleanup update when a delayed live sample arrives while the progress receiver is busy. [#19607](https://github.com/morluto/rea/pull/19607). Thanks @ShuaixinHuang01.
 
 - Run CodeQL language selection on Linux ARM64 to reduce the wait for scans to start.
+
+- Start all three CodeQL analyses on main pushes, schedules and manual runs without a separate language selection job.
 
 - Reuse task names collected during desktop export to check for duplicates and validate task ends. [#20091](https://github.com/morluto/rea/pull/20091) Thanks @Plastic-time.
 - Speed up desktop export planning for many state aliases while preserving portable names and nested overrides. [#19956](https://github.com/morluto/rea/pull/19956). Thanks @ShuaixinHuang01.
@@ -563,6 +567,8 @@
 
 - Keep the Swift compiler or SDK lookup error and its diagnostic when a macOS process prerequisite check is cancelled after the failure.
 
+- Preserve macOS process environment restrictions when the kernel rejects the initial token read.
+
 - Retire an abandoned macOS process-helper compilation even when another listener stops abort propagation.
 
 - Name the native tool when a macOS native command reaches its configured deadline. [#5315](https://github.com/morluto/rea/issues/5315).
@@ -768,6 +774,7 @@
 
 - Skip CI cache eviction when GitHub returns an incomplete or inconsistent cache inventory. [#19799](https://github.com/morluto/rea/pull/19799). Thanks @ShuaixinHuang.
 - Run fast CI package builds on Linux ARM64 to reduce runner wait time and separate Knip caches by architecture.
+- Build warm package outputs on Linux ARM64 so main can populate the same build caches used by fast CI.
 
 
 - Collect job timings for up to four workflow attempts at a time while retaining the shared deadline and newest-first report order.
