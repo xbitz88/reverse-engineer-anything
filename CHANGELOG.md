@@ -26,6 +26,8 @@
 
 - Identify Fortran toolchains from corroborating GNU, Intel and LLVM Flang markers, preserving unknown versions and ambiguous language evidence. [#16822](https://github.com/morluto/rea/pull/16822). Thanks @thehobbit85.
 
+- Request an artifact comparison summary while keeping the full comparison Evidence available.
+
 - Accept Wireshark 5 alongside Wireshark 4 for recorded packet analysis, retaining the existing capability and version checks. [#16699](https://github.com/morluto/rea/pull/16699). Thanks @anant8140.
 
 - Inspect and extract classic Mac PEF containers while keeping loader strings distinct from occupied tables and preserving ignored size fields on non-instantiated sections. [#15140](https://github.com/morluto/rea/pull/15140). Thanks @mvanhorn. Honor the selected expanded-byte allowance for every readable section occurrence.
@@ -99,6 +101,8 @@
 - Retry failed downloads of the Node.js container image before starting native client checks.
 
 - Fetch release proposal history in 50-commit pages to reduce GitHub API requests.
+
+- Measure complete Evidence once when deciding whether it fits the agent result budget.
 
 - Format JSON numbers, booleans and null directly when hashing canonical Evidence.
 
@@ -436,6 +440,8 @@
 
 - Prepare keyword search only when MCP discovery needs it, and reuse alphabetical browse order across pages.
 
+- Defer loading retained-analysis views until the MCP runtime starts, reducing startup work for catalog-only connections.
+
 - Honor outer owner cancellation during MCP startup and close a transport handle that arrives after cancellation.
 
 - Finish closing other MCP runtime resources when a shutdown hook throws synchronously. [#19813](https://github.com/morluto/rea/pull/19813). Thanks @ShuaixinHuang01.
@@ -561,6 +567,8 @@
 - Reduce temporary allocations when clustering artifact inventories.
 
 - Avoid building duplicate occurrence indexes during artifact inventory finalization.
+
+- Reuse validation of immutable artifact inspection payloads when reading their sources and inventories.
 
 - Reduce repeated work when attributing differences in large process traces. [#19855](https://github.com/morluto/rea/pull/19855). Thanks @ShuaixinHuang01.
 
@@ -1133,6 +1141,8 @@
 - Stream canonical Evidence bundle hashes during comparisons while preserving existing digests and Unicode handling. [#18374](https://github.com/morluto/rea/pull/18374). Thanks @Kazumi565.
 
 - Wake idle file reads when another listener stops propagation on the shared cancellation signal. [#19601](https://github.com/morluto/rea/pull/19601). Thanks @ShuaixinHuang01.
+
+- Build Windows x64 native controls on Ubuntu 26.04 ARM64 with a MinGW toolchain that supports PE delay imports.
 
 - Keep JavaScript member-mutation analysis working when a stored value has many possible sources. [#20033](https://github.com/morluto/rea/pull/20033). Thanks @ShuaixinHuang01.
 
