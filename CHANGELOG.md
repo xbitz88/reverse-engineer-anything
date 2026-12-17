@@ -272,6 +272,8 @@
 
 - Keep counters independent when replaying captured creates whose field names contain slashes or collection paths. [#20032](https://github.com/morluto/rea/pull/20032). Thanks @ShuaixinHuang01.
 
+- Speed up MCP prompt completion for Evidence and process capture IDs in large investigations.
+
 - Speed up historical-source comparisons when many bundle modules share the same source, while preserving their Evidence. [#19840](https://github.com/morluto/rea/pull/19840). Thanks @ShuaixinHuang.
 
 - Keep weekly CodeQL scans queued when new changes push to main.
@@ -380,6 +382,8 @@
 - Release timed-out MCP HTTP drain attempts while keeping unfinished requests tracked for the next drain. [#19620](https://github.com/morluto/rea/pull/19620). Thanks @ShuaixinHuang.
 
 - Keep HTTP server startup cancellation working when another abort listener stops propagation and dispose the startup abort listener after startup completes or fails. [#19505](https://github.com/morluto/rea/pull/19505). Thanks @xu91102.
+
+- Speed up MCP reply budget checks by counting escapes in serialized JSON fragments.
 
 - Keep MCP stdin detached when the transport closes during startup. [#19665](https://github.com/morluto/rea/pull/19665). Thanks @ShuaixinHuang.
 
@@ -567,6 +571,8 @@
 
 - Share one shutdown attempt during release audits so overlapping cleanup calls see the same outcome and a later call can retry after failure. [#19828](https://github.com/morluto/rea/pull/19828). Thanks @ShuaixinHuang01.
 
+- Reduce path collision analysis overhead in large artifact inventories.
+
 - Preserve build paths from large Go linker argument lists in release-exposure audits. [#19805](https://github.com/morluto/rea/pull/19805). Thanks @ShuaixinHuang01.
 
 - Skip cancelled APK signature requests at queue handoff so the next live request can use the scan slot. [#19461](https://github.com/morluto/rea/pull/19461). Thanks @ShuaixinHuang.
@@ -576,6 +582,8 @@
 - Report which transfer limit refused a JavaScript analysis result so callers can distinguish a fixed ceiling from a budget they can increase. [#19388](https://github.com/morluto/rea/pull/19388). Thanks @thehobbit85.
 
 - Release oversized read buffers when a file shrinks before the read reaches EOF. [#19600](https://github.com/morluto/rea/pull/19600). Thanks @ShuaixinHuang01.
+
+- Use less memory when paging large artifact inventories by path glob or artifact kind in inventory order.
 
 - Bound default read_bytes delivery by the agent result budget. Oversized reads return a compact preview and retain every byte for paging; select detail: complete for full inline delivery. [#15457](https://github.com/morluto/rea/pull/15457). Thanks @theshubh77.
 
@@ -847,6 +855,8 @@
 - Verify that desktop seed archive entries can be scanned before exporting a bundle with declared secrets. [#15242](https://github.com/morluto/rea/pull/15242). Thanks @Adolanium.
 
 - Count overlapping desktop checkpoint paths once and honor cancellation during file-only checkpoints. [#19814](https://github.com/morluto/rea/pull/19814). Thanks @ShuaixinHuang.
+
+- Avoid hashing temporary occurrence keys and retain only referenced parent IDs during artifact inventory.
 
 - Reduce repeated selected-path scans when reporting changed files at a desktop checkpoint. [#19933](https://github.com/morluto/rea/pull/19933). Thanks @ShuaixinHuang.
 
