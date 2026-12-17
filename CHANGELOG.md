@@ -165,6 +165,8 @@
 
 - Stop active reverse-engineering commands and version probes when the caller cancels. [#19747](https://github.com/morluto/rea/pull/19747). Thanks @ShuaixinHuang01.
 
+- Save analysis snapshots faster by reusing validation while preserving their canonical bytes.
+
 - Point Objective-C class-label refusals to dispatch metadata when the current session has an available reader. [#8185](https://github.com/morluto/rea/issues/8185).
 
 - Avoid copying Kubernetes audit log text that will only contribute to aggregate counts, keeping sampled fields and source ranges intact.
@@ -722,6 +724,8 @@
 - Fetch PR mergeability details concurrently within the existing CI health scan limits.
 
 - Log active test modules in fast built-dependent CI shards so interrupted jobs retain progress before the final report. [#14685](https://github.com/morluto/rea/pull/14685). Thanks @MalikAhed.
+
+- Run fast portable test files on Linux ARM64 and preserve x64-only cases in a Linux x64 shard.
 
 - Include macOS-only test cases in CI when their platform checks use module constants or reverse the comparison. [#19851](https://github.com/morluto/rea/pull/19851). Thanks @2SinceJuly.
 
