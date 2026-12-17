@@ -118,11 +118,15 @@
 
 - Speed up reference-field inference for wide lists and stop when an item lists different fields. [#19889](https://github.com/morluto/rea/pull/19889). Thanks @ShuaixinHuang.
 
+- Reuse exact stream lookups when paging retained qlog contributions, ranges, or final sizes.
+
 - Avoid repeated view projection lookups when identifying sortable environment array fields. [#20094](https://github.com/morluto/rea/pull/20094). Thanks @xu91102.
 
 - Speed up desktop task suggestions when SQLite tables have many columns. [#19846](https://github.com/morluto/rea/pull/19846). Thanks @ShuaixinHuang.
 
 - Retry MinGW downloads against the canonical Ubuntu archive after a timeout on the Azure mirror.
+
+- Validate, decode, and sum Intel HEX and Motorola S-record bytes in one pass while preserving malformed-record diagnostics.
 
 - Speed up desktop task drafting when many changed pointers need their most specific checks. [#19926](https://github.com/morluto/rea/pull/19926). Thanks @ShuaixinHuang.
 
@@ -139,6 +143,8 @@
 
 - Point Objective-C class-label refusals to dispatch metadata when the current session has an available reader. [#8185](https://github.com/morluto/rea/issues/8185).
 
+- Avoid copying Kubernetes audit log text that will only contribute to aggregate counts, keeping sampled fields and source ranges intact.
+
 - Evaluate large OpenCode policy files during setup and doctor, and show which file denies access to REA. [#19788](https://github.com/morluto/rea/pull/19788). Thanks @ShuaixinHuang01.
 
 - Report unexplained bytes in XAR headers and compressed tables of contents in macOS package coverage. Flag a declared TOC size that disagrees with the decoded data. [#19865](https://github.com/morluto/rea/pull/19865). Thanks @PCTEJA.
@@ -154,6 +160,8 @@
 - Refresh REA in large JSON launcher configurations faster while preserving unrelated settings and their original formatting. [#19823](https://github.com/morluto/rea/pull/19823). Thanks @ShuaixinHuang.
 
 - Preserve whether the REA server is enabled in Pi when setup refreshes its configuration. Doctor explains how to enable a disabled server in Pi. [#19692](https://github.com/morluto/rea/issues/19692).
+
+- Speed up octal metadata parsing for tar archives and Debian package members while preserving exact values.
 
 - Report bytes beyond the declared Nintendo DS cartridge capacity as unknown coverage while preserving the listed members. [#19860](https://github.com/morluto/rea/pull/19860). Thanks @SwintexD.
 
@@ -268,6 +276,8 @@
 - Cancel superseded native MCP registration runs for the same pull request.
 
 - Run CI change classification and the final gate on GitHub-hosted Linux ARM64 to reduce Linux x64 queue contention.
+
+- Run production CodeQL analyses on GitHub-hosted Linux ARM64 to reduce runner waits.
 
 - Restore automatic pull-request labeling after the title check. An hourly check also labels recently updated open pull requests that miss the title workflow, including those with merge conflicts. [#19642](https://github.com/morluto/rea/issues/19642).
 
