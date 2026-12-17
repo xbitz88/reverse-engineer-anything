@@ -90,6 +90,8 @@
 
 - Use the inspected plist's own path, format and digest as its Evidence subject. Consumers that need the session executable should read the session target. [#15134](https://github.com/morluto/rea/pull/15134). Thanks @lennartorlando.
 
+- Report cut-off DDS, KTX, KTX2 and GLB headers as truncated, with the available and required byte counts. [#20519](https://github.com/morluto/rea/pull/20519). Thanks @mvanhorn.
+
 - Use plain decimal slice bounds in `--filter-output`. Replace hexadecimal, exponent, and plus-signed bounds with decimal equivalents. Omit the end bound instead of writing `Infinity`. [#19715](https://github.com/morluto/rea/pull/19715). Thanks @SwintexD.
 
 ### Changes
@@ -682,6 +684,7 @@
 
 - Remove URL credentials from scheme-relative JavaScript endpoints while preserving explicit ports and retaining ambiguous references as unresolved. [#19327](https://github.com/morluto/rea/pull/19327). Thanks @pedrocormann.
 
+- Redact declared browser-scenario secrets in the URL query spelling browsers report and preserve unrelated recorded evidence. [#19727](https://github.com/morluto/rea/pull/19727). Thanks @mvanhorn.
 - Remove URL usernames and passwords from JavaScript source-map observations while preserving the declared path, port, query, and fragment. [#19540](https://github.com/morluto/rea/pull/19540). Thanks @pedrocormann.
 
 - Offer complete Evidence resource links without rescanning records whose escaped upper bound fits the response.
@@ -689,6 +692,8 @@
 - Follow retained JavaScript application summaries to their full Evidence when tracing, comparing, or matching recorded endpoints.
 
 - Resolve inventory summaries to their retained source Evidence in Android, Apple, and Harmony application graphs. [#19456](https://github.com/morluto/rea/pull/19456). Thanks @Plastic-time.
+
+- Report missing APK version fields as null when reading Apktool 2.9 through 2.11 metadata. [#20555](https://github.com/morluto/rea/pull/20555). Thanks @mvanhorn.
 
 - Reuse canonical path order to validate duplicate ordinals in artifact inventories.
 
@@ -863,6 +868,8 @@
 
 - Reduce directory graph construction work on large artifact inventories.
 
+- Stop marking directories as executable in Linux and macOS folder inventories. [#20558](https://github.com/morluto/rea/pull/20558). Thanks @mvanhorn.
+
 - Resolve Node Worker filenames anchored to the source module in JavaScript artifact analysis, and keep bare or working-directory-relative filenames unresolved. [#9539](https://github.com/morluto/rea/pull/9539). Thanks @pedrocormann.
 
 - Default keyed-archive inspection to 256 objects per page and return the next offset when more objects are available. [#19393](https://github.com/morluto/rea/pull/19393). Thanks @FrosterDL.
@@ -956,6 +963,8 @@
 - Reduce encoding work when assigning artifact occurrence and edge IDs.
 
 - Preserve Unicode spaces at the edges of Markdown headings and paragraphs in CLI reports. [#19939](https://github.com/morluto/rea/pull/19939). Thanks @Plastic-time.
+
+- Preserve leading and trailing form feeds in CLI Markdown output so distinct keys and values stay distinguishable. [#20630](https://github.com/morluto/rea/pull/20630). Thanks @2SinceJuly.
 
 - Keep Markdown tables compact when records contain long values or have few fields in common, while preserving the displayed values. [#19318](https://github.com/morluto/rea/pull/19318). Thanks @ArianFouladfar.
 
