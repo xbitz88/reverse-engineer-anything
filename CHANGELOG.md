@@ -116,6 +116,8 @@
 
 - Distinguish foreign files from damaged SQLite databases, including files shorter than the SQLite header. [#19811](https://github.com/morluto/rea/pull/19811). Thanks @SwintexD.
 
+- Reduce buffer allocation when calculating directory tree digests.
+
 - Report bytes outside .NET resource value encodings as unknown coverage while retaining member bytes and opaque serialized values. [#20190](https://github.com/morluto/rea/pull/20190) Thanks @Plastic-time.
 
 - Speed up reference-field inference for wide lists and stop when an item lists different fields. [#19889](https://github.com/morluto/rea/pull/19889). Thanks @ShuaixinHuang.
@@ -195,6 +197,8 @@
 - Speed up desktop export planning for many state aliases while preserving portable names and nested overrides. [#19956](https://github.com/morluto/rea/pull/19956). Thanks @ShuaixinHuang01.
 
 - Keep original file digests when retrying a desktop checkpoint after a write failure. [#19844](https://github.com/morluto/rea/pull/19844). Thanks @ShuaixinHuang.
+
+- Speed up inventory and extraction views that filter paths with a single `*` in a segment.
 
 - Match withheld files against one path index per desktop task draft or export. [#20127](https://github.com/morluto/rea/pull/20127) Thanks @Plastic-time.
 - Reuse line membership for large desktop text checks while preserving the first failing request and incomplete-view results. [#19888](https://github.com/morluto/rea/pull/19888). Thanks @ShuaixinHuang.
@@ -284,6 +288,8 @@
 - Give the nightly mutation sweep TypeScript checkers the same heap limit as the CI preflight.
 
 - Reuse cached npm metadata when verifying a package install with optional dependencies omitted.
+
+- Run rolling Node.js SQLite compatibility checks on Linux ARM64 and keep the pinned Node.js check on Linux x64.
 
 - Preserve complete MCP startup diagnostics when stderr arrives in uneven chunks, keeping package module counts accurate. [#19923](https://github.com/morluto/rea/pull/19923). Thanks @ShuaixinHuang01.
 
@@ -543,6 +549,8 @@
 
 - Quote the setup command printed by the installer so it works when the install path contains spaces or shell punctuation. [#19579](https://github.com/morluto/rea/pull/19579). Thanks @Zarl-prog.
 
+- Allow pinned installs from an already-downloaded installer when curl is unavailable. [#20185](https://github.com/morluto/rea/issues/20185). Thanks @Zarl-prog and @jhuang-tw.
+
 - Run child cleanup only once when setup shutdown calls cleanup again before the first call returns. [#19839](https://github.com/morluto/rea/pull/19839). Thanks @ShuaixinHuang01.
 
 - Print the manual setup command after a successful installation when automatic setup cannot open a terminal. Thanks @Zarl-prog. [#19684](https://github.com/morluto/rea/pull/19684)
@@ -580,6 +588,8 @@
 - Limit JavaScript CLI progress to one source update per second while keeping the newest source visible during stalls. [#19374](https://github.com/morluto/rea/pull/19374). Thanks @SlappeHaring.
 
 - Avoid queuing literal values while tracing references in wide JavaScript return arrays. [#19869](https://github.com/morluto/rea/pull/19869). Thanks @ShuaixinHuang.
+
+- Run Apple artifact verification and macOS-gated tests in parallel when runners are available.
 
 - Run native Windows and macOS checks when a pull request changes the corresponding process helpers or their shared launch and ownership code.
 
@@ -663,6 +673,8 @@
 - Preserve caller cancellation in the CDP execution window when another listener stops the abort event. [#19659](https://github.com/morluto/rea/pull/19659). Thanks @ShuaixinHuang.
 
 - Keep update notices in ordinary full-output envelopes on terminals while preserving explicitly selected results.
+
+- Require npm to report the running copy’s global package directory before `rea update` installs anything. Update a known custom-prefix installation by selecting that prefix explicitly. [#5061](https://github.com/morluto/rea/pull/5061). Thanks @xeropresence.
 
 - Release update progress listeners when an output write throws, preserving the original error. [#19836](https://github.com/morluto/rea/pull/19836). Thanks @ShuaixinHuang.
 
