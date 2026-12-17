@@ -126,6 +126,8 @@
 
 - Preserve the complete text and line order of long unclassified YARA-X diagnostics. [#20087](https://github.com/morluto/rea/pull/20087). Thanks @xu91102.
 
+- Preserve empty rows in single-column CSV and TSV exports. [#20511](https://github.com/morluto/rea/pull/20511). Thanks @WoWHellgarve-HolyDeeW and @xu91102, who reported the same bug in [#10296](https://github.com/morluto/rea/pull/10296).
+
 - Report the inventoried log total in EVTX `summary.events` instead of the listed page size, so paging past the end no longer claims an empty log and logs larger than one page are not under-counted. [#19863](https://github.com/morluto/rea/issues/19863).
 
 - Report unreached tail objects in truncated systemd journals and preserve overflow diagnostics for oversized offsets. [#20231](https://github.com/morluto/rea/pull/20231). Thanks @751836594.
@@ -139,6 +141,8 @@
 - Preserve CLI exit status 130 for SIGINT and 143 for SIGTERM when reporting cancelled commands, including commands with CSV or TSV output. Thanks @r1shabhsharma05 for the [original exit-status fix](https://github.com/morluto/rea/pull/14028/commits/60b8715a04c57d5fdf92fe1e9887fb09b98d519b).
 
 - Interrupt Python wheel member decompression when the caller cancels, even if another listener stops the abort event. [#19919](https://github.com/morluto/rea/pull/19919). Thanks @ShuaixinHuang.
+
+- Keep malformed header lines and their continuations out of the preceding Python wheel metadata field. [#20480](https://github.com/morluto/rea/pull/20480). Thanks @2SinceJuly.
 
 - Verify U-Boot uImage payload CRCs with larger reads and one reusable buffer.
 
@@ -424,6 +428,8 @@
 - Terminate Unity LZMA decode workers when another listener stops abort propagation and dispose abort listeners on completion. [#19477](https://github.com/morluto/rea/pull/19477). Thanks @xu91102.
 
 - Cancel queued firmware inspections promptly while an earlier request is still running. [#19767](https://github.com/morluto/rea/pull/19767). Thanks @xu91102 and @ShuaixinHuang.
+
+- Warn when UF2 numbering cannot establish which captured blocks belong to the same image. [#20525](https://github.com/morluto/rea/pull/20525). Thanks @Entrpi.
 
 - Speed up ESP image inspection when large ranges contain only erased flash.
 
