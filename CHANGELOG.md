@@ -92,6 +92,8 @@
 
 - Let automated triage add missing pull request labels after the PR title check and during the scheduled repair pass. [#19965](https://github.com/morluto/rea/issues/19965).
 
+- Skip pull request label routing for canceled title runs. Keep the scheduled repair pass for recent pull requests.
+
 - Preserve the complete text and line order of long unclassified YARA-X diagnostics. [#20087](https://github.com/morluto/rea/pull/20087). Thanks @xu91102.
 
 - Report the inventoried log total in EVTX `summary.events` instead of the listed page size, so paging past the end no longer claims an empty log and logs larger than one page are not under-counted. [#19863](https://github.com/morluto/rea/issues/19863).
@@ -153,6 +155,8 @@
 
 - Report unexplained bytes in XAR headers and compressed tables of contents in macOS package coverage. Flag a declared TOC size that disagrees with the decoded data. [#19865](https://github.com/morluto/rea/pull/19865). Thanks @PCTEJA.
 
+- Speed up ISO 9660 directory padding checks while preserving malformed-byte offsets.
+
 - Check macOS installer cpio headers against their stored bytes and preserve earlier entries when a later header is invalid. [#20078](https://github.com/morluto/rea/pull/20078). Thanks @xu91102.
 
 - Reduce ASAR inventory work for ordinary decimal member sizes while preserving size limitations for invalid declarations.
@@ -172,6 +176,8 @@
 - Report non-NUL bytes outside MQL resource slots as unknown coverage while preserving zero-filled gaps and stored resources. [#20196](https://github.com/morluto/rea/pull/20196) Thanks @Plastic-time.
 
 - Release the pending Rizin frame waiter and its timeout if cancellation listener registration fails. [#19688](https://github.com/morluto/rea/issues/19688).
+
+- Skip asynchronous buffer lookups for already buffered Godot PCK directory fields.
 
 - Report KTX2 gaps and overlapping regions as unknown coverage while preserving the listed regions and recognizing verified alignment padding. [#19867](https://github.com/morluto/rea/pull/19867). Thanks @PCTEJA.
 
