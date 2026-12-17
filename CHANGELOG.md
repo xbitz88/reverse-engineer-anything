@@ -189,6 +189,8 @@
 
 - Refresh REA in large JSON launcher configurations faster while preserving unrelated settings and their original formatting. [#19823](https://github.com/morluto/rea/pull/19823). Thanks @ShuaixinHuang.
 
+- Read unfiltered Evidence record pages directly from the retained ID order while preserving totals and missing links.
+
 - Preserve whether the REA server is enabled in Pi when setup refreshes its configuration. Doctor explains how to enable a disabled server in Pi. [#19692](https://github.com/morluto/rea/issues/19692).
 
 - Speed up octal metadata parsing for tar archives and Debian package members while preserving exact values.
@@ -286,6 +288,8 @@
 
 - Keep weekly CodeQL scans queued when new changes push to main.
 
+- Run reconstruction readiness on GitHub-hosted Linux ARM64 to reduce runner waits.
+
 - Let active Scorecard scans publish while replacing superseded pending push runs and keeping weekly scans independent.
 
 - Reuse the matching Unknown heads when paging the same filters.
@@ -295,10 +299,13 @@
 - Name each unsuccessful test prerequisite in the portable CI gate's failure annotations.
 
 - Run Go binary verification on GitHub-hosted Linux ARM64 to reduce runner waits.
+- Run full qualification's deep static checks on Linux ARM64 and retain that runner's validated snapshots.
 
 - Defer PR CI health decisions when pages overlap, while keeping observations with unknown PR numbers visible. [#19947](https://github.com/morluto/rea/pull/19947). Thanks @ShuaixinHuang.
 
 - Keep PR CI health workflow-run pages stable when new runs arrive during a scan.
+
+- Publish the reconstruction readiness transcript as `readiness.log` alongside its JSON report.
 
 - Exclude invalid calendar dates from CI job and step timing aggregates while preserving raw timestamps and valid intervals. [#19429](https://github.com/morluto/rea/pull/19429). Thanks @ShuaixinHuang.
 
@@ -334,6 +341,8 @@
 - Run rolling Node.js SQLite compatibility checks on Linux ARM64 and keep the pinned Node.js check on Linux x64.
 
 - Reduce packaged MCP startup work by omitting unused code from its runtime bundles.
+
+- Build and verify source-owned conformance fixtures once per CI run as part of reconstruction readiness.
 
 - Preserve complete MCP startup diagnostics when stderr arrives in uneven chunks, keeping package module counts accurate. [#19923](https://github.com/morluto/rea/pull/19923). Thanks @ShuaixinHuang01.
 
@@ -509,6 +518,8 @@
 
 - Tell callers to correct inaccurate AgentEnv guest-file size reports before retrying, with separate restart guidance when the Node heap limits a fetch. [#19363](https://github.com/morluto/rea/pull/19363). Thanks @mertkayacs.
 
+- Retry failed recorded-crash APT acquisition on the Ubuntu Azure archive and reuse packages already downloaded.
+
 - Report AgentEnv guest-file admission as launch-derived host capacity, preserving heap restart recovery and change-first retry semantics. [#19497](https://github.com/morluto/rea/pull/19497). Thanks @mertkayacs.
 
 - Use supplied, packaged Swift helpers for macOS process and UI observation while preserving compiler fallback, explicit cache choices, cleanup and actionable helper-launch failures. [#19319](https://github.com/morluto/rea/pull/19319). Thanks @IanHollow.
@@ -550,6 +561,8 @@
 - Reject out-of-range provider reply timers before they can expire immediately. [#19599](https://github.com/morluto/rea/pull/19599). Thanks @ShuaixinHuang. Validate Ghidra request timeouts before transferring admission and reply-limit ownership.
 
 - Point JSON authentication heap failures to the REA process heap and its Node.js launch options. [#10153](https://github.com/morluto/rea/pull/10153). Thanks @box-grok.
+
+- Skip JSON text sizing for retained investigation storage and when conservative bounds prove Evidence authentication fits memory and serialization limits.
 
 - Bound the number of rejected Gradle versions in dependency reports and show the per-call allowance when it stops a report. [#19457](https://github.com/morluto/rea/pull/19457). Thanks @ShuaixinHuang.
 
@@ -729,6 +742,8 @@
 
 - Include macOS-only test cases in CI when their platform checks use module constants or reverse the comparison. [#19851](https://github.com/morluto/rea/pull/19851). Thanks @2SinceJuly.
 
+- Run scheduled CI timing and failure reports on Linux ARM64 to reduce waits for an x64 runner.
+
 - Preserve unrelated files when rebuilding conformance fixtures and clear the previous manifest before a rebuild. [#19698](https://github.com/morluto/rea/issues/19698).
 
 - Bound retained JavaScript fact, group and module pages by serialized size while preserving exact identities, filters, oversized rows and continuation. [#18632](https://github.com/morluto/rea/pull/18632). Thanks @xu91102.
@@ -776,6 +791,8 @@
 - Read embedded artifact inventory provenance only when a linked record is unavailable in the supplied sources.
 
 - Load artifact comparison commands only when requested, reducing inventory discovery startup work. [#17915](https://github.com/morluto/rea/pull/17915).
+
+- Defer ISO descriptor and FAT slice state in artifact classification.
 
 - Reduce relationship encoding work when comparing artifact inventories, preserving producer facts and change ordering.
 
@@ -1045,6 +1062,8 @@
 - Retain managed data when a cache-location lookup fails without an error code. [#17897](https://github.com/morluto/rea/pull/17897).
 
 - Launch caller-selected ordinary UNC executable paths through the Windows process owner while preserving explicit path and Job Object handling. [#2136](https://github.com/morluto/rea/pull/2136). Thanks @Zhong-fan.
+
+- Run fast CI source tests on Linux ARM64 to reduce wait time for x64 runners.
 
 - Add a manual Linux arm64 run of the Ghidra bridge checks with a native decompiler and real CLI and MCP analysis.
 

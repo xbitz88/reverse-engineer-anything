@@ -105,7 +105,6 @@ jobs:
       package: ${{ steps.plan.outputs.package }}
       apple: ${{ steps.plan.outputs.apple }}
       confirm_apple_tests: ${{ steps.plan.outputs.confirm_apple_tests }}
-      fixtures: ${{ steps.plan.outputs.fixtures }}
       readiness: ${{ steps.plan.outputs.readiness }}
       docs: ${{ steps.plan.outputs.docs }}
       workflows: ${{ steps.plan.outputs.workflows }}
@@ -332,7 +331,7 @@ jobs:
     needs: changes
     # Full qualification only. Provider lanes wait on fast static, not this job.
     if: needs.changes.outputs.tier == 'full' && needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -404,7 +403,7 @@ jobs:
     needs: changes
     # A selected PR subset runs its source tests in the selected test jobs.
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.tier == 'fast' && needs.changes.outputs.test_mode == 'full'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -896,24 +895,6 @@ jobs:
           fi
           exit "$status"
 
-  conformance-fixtures:
-    name: Source-built conformance fixtures
-    needs: [changes, static]
-    if: needs.changes.outputs.fixtures == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          package-manager-cache: false
-          node-version-file: .nvmrc
-      - name: Cache npm package downloads
-        uses: ./.github/actions/npm-cache
-      - run: npm ci
-      - name: Verify fixtures from a clean checkout
-        run: npm run verify:fixtures
-
   windows-native-build:
     name: Build bundled Windows x64 native controls
     needs: [changes, static]
@@ -1145,7 +1126,7 @@ jobs:
     name: Reconstruction readiness
     needs: [changes, static]
     if: needs.changes.outputs.readiness == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1164,13 +1145,13 @@ jobs:
           REA_READINESS_REPORT_PATH: readiness-report.json
         run: |
           set -o pipefail
-          npm run verify:readiness | tee readiness-summary.json
+          npm run verify:readiness | tee readiness.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: reconstruction-readiness
           path: |
-            readiness-summary.json
+            readiness.log
             readiness-report.json
           if-no-files-found: error
           retention-days: 30
@@ -1662,7 +1643,6 @@ jobs:
         test-source,
         sqlite-runtime,
         test,
-        conformance-fixtures,
         windows-native-build,
         package-e2e,
         apple-artifacts,
