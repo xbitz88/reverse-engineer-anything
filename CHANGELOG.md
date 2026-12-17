@@ -251,6 +251,8 @@
 
 - Describe rejected MCP arguments against the tool's input contract when the compact schema omits nested rules.
 
+- Report invalid MCP arguments under their exact field names, including names with whitespace, and preserve tool errors after execution starts. [#19722](https://github.com/morluto/rea/pull/19722). Thanks @WoWHellgarve-HolyDeeW.
+
 - Return an MCP Invalid Params error for malformed percent-encoding in retained Evidence resource URIs. [#20320](https://github.com/morluto/rea/pull/20320). Thanks @2SinceJuly.
 
 - Keep the final process capture cleanup update when a delayed live sample arrives while the progress receiver is busy. [#19607](https://github.com/morluto/rea/pull/19607). Thanks @ShuaixinHuang01.
@@ -261,6 +263,8 @@
 
 - Reuse task names collected during desktop export to check for duplicates and validate task ends. [#20091](https://github.com/morluto/rea/pull/20091) Thanks @Plastic-time.
 - Speed up desktop export planning for many state aliases while preserving portable names and nested overrides. [#19956](https://github.com/morluto/rea/pull/19956). Thanks @ShuaixinHuang01.
+
+- Speed up desktop draft guard generation by reusing sibling pairings across checks on the same XML list. [#20608](https://github.com/morluto/rea/pull/20608). Thanks @2SinceJuly.
 
 - Keep authenticated Evidence when a target snapshot includes the entire retained bundle, saving repeated validation during export.
 
@@ -510,6 +514,8 @@
 - Use ten built-test shards for fast CI to reduce runner demand. Full qualification still uses twelve.
 
 - Skip the timing history lookup and download when all selected portable tests run in one shard.
+
+- Run affected workflow-policy tests in one shard for pull request title workflow changes.
 
 - Use the recorded position of the original request to check the source of a linked create. [#20147](https://github.com/morluto/rea/pull/20147) Thanks @Plastic-time.
 - Resolve a retained summary's parent from the same Evidence bundle when a fresh session opens it. [#19479](https://github.com/morluto/rea/pull/19479). Thanks @ambujone.
@@ -1013,6 +1019,7 @@
 
 - Declare a local-only build cache for on-demand Android verification so its CI audit passes. [#19720](https://github.com/morluto/rea/issues/19720).
 
+- Report DSA and encrypted PKCS#8 PEM private-key markers in release-exposure audits, preserving the file and line without including the matched text. [#19726](https://github.com/morluto/rea/pull/19726). Thanks @mvanhorn.
 - Normalize Nintendo 64 ROM byte order with native swaps and reuse each owned reader buffer.
 
 - Keep JADX Java launches from leaving JVM performance data in REA's runtime temporary directory. [#3772](https://github.com/morluto/rea/pull/3772). Thanks @FabioLima77.
