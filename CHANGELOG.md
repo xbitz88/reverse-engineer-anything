@@ -374,6 +374,8 @@
 
 - Derive Windows shortcut target extensions with the recorded path's Win32 or verbatim namespace, preserving opaque ANSI path evidence and uncertainty for ambiguous drive/URI spellings. [#10280](https://github.com/morluto/rea/pull/10280). Thanks @XiaoBinGan.
 
+- Report a cut-off Windows shortcut header as truncated when its format identifier is intact, including the available and required bytes. [#20957](https://github.com/morluto/rea/pull/20957). Thanks @2SinceJuly.
+
 - Reuse validated devicetree node lookups and unresolved-reference counts across retained Evidence pages.
 
 - Reject malformed PE signer attributes, including missing required signed attributes and a content type that disagrees with the enclosing data. [#9006](https://github.com/morluto/rea/pull/9006). Thanks @Plastic-time.
@@ -490,6 +492,8 @@
 - Run the reverse tools coverage and mutation preflight job on Linux ARM64.
 
 - Run rolling Node.js SQLite compatibility checks on Linux ARM64 and keep the pinned Node.js check on Linux x64.
+
+- Pin the Node.js 24.24.0 security release for repository tooling, desktop builds, and agent-environment exports. [#20781](https://github.com/morluto/rea/pull/20781). Thanks @nevespvasco.
 
 - Reduce packaged MCP startup work by omitting unused code from its runtime bundles.
 
@@ -907,6 +911,8 @@
 
 - Report UnityFS inventory coverage as unknown when bundle bytes are unaccounted for, while keeping readable members available. [#19834](https://github.com/morluto/rea/pull/19834). Thanks @PCTEJA.
 
+- Report incomplete UnityFS headers as truncated and include how many bytes the reader has and needs. [#20949](https://github.com/morluto/rea/pull/20949). Thanks @2SinceJuly.
+
 - Size automatically budgeted Evidence JSON pages before computing their view and Evidence digests.
 
 - Bound native function match and inventory pages by serialized size while preserving row identity, source Evidence and oversized-row continuation. [#18633](https://github.com/morluto/rea/pull/18633). Thanks @xu91102.
@@ -1260,6 +1266,8 @@
 - Keep Debian package reports readable when a version epoch is invalid and flag the affected field. [#19317](https://github.com/morluto/rea/pull/19317). Thanks @ArianFouladfar.
 
 - Report invalid UTF-8 in Debian package control files and retain metadata from readable sibling files. [#20624](https://github.com/morluto/rea/pull/20624). Thanks @2SinceJuly.
+
+- Identify incomplete gzip and Zstandard streams inside Debian packages as truncated and retain the observed package members. [#20947](https://github.com/morluto/rea/pull/20947). Thanks @2SinceJuly.
 
 - Report case mismatches for VSIX entry points selected by a nested `package.json`. [#20641](https://github.com/morluto/rea/pull/20641). Thanks @2SinceJuly.
 
