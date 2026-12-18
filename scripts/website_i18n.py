@@ -1,5 +1,6 @@
 """Extract gettext catalogs and render language editions of authored static HTML."""
 
+from bisect import bisect_right
 from collections import Counter
 from html import escape, unescape
 from html.parser import HTMLParser, attrfind_tolerant, tagfind_tolerant
@@ -305,7 +306,7 @@ def document_prose_units(document, path):
                 raw = source[child[0]:child[1]]
                 text = re.sub(r"\s+", " ", unescape(raw)).strip()
                 if translatable(text):
-                    units.append((context(child[0]), text, {}, child[0], child[1], source.count("\n", 0, child[0]) + 1))
+                    units.append((context(child[0]), text, {}, child[0], child[1], bisect_right(document.offsets, child[0])))
     visit(document.root)
     for node in document.nodes:
         if node.tag == "title" and not skipped(node):
@@ -372,9 +373,13 @@ def read_runtime(root, page=None, *, units=None):
         units = list(runtime_units(root))
     if page is None:
         return list(dict.fromkeys(text for _, text, _, _ in units))
+    return document_runtime(root, page, Document(page.read_text(encoding="utf-8")), units)
+
+
+def document_runtime(root, page, document, units):
     site = root / "website/public"
     scripts = set()
-    for node in Document(page.read_text(encoding="utf-8")).nodes:
+    for node in document.nodes:
         if node.tag == "script" and node.attrs.get("src"):
             reference = local_reference(node.attrs["src"])
             if reference is not None:
@@ -692,7 +697,12 @@ def render_page(root, source_path, language, messages, available, figures, page_
 
 
 def required_messages(root, path, template, *, runtime_labels=None):
-    """Bind a page to its prose, attributes, runtime labels and referenced figures."""
+    keys, _ = page_requirements(root, path, template, runtime_labels=runtime_labels)
+    return keys
+
+
+def page_requirements(root, path, template, *, runtime_labels=None, units=None):
+    """Collect required keys and ordered runtime labels from the same page document."""
     site = root / "website/public"
     relative = path.relative_to(site).as_posix()
     source = path.read_text(encoding="utf-8")
@@ -700,7 +710,9 @@ def required_messages(root, path, template, *, runtime_labels=None):
     required = {(unit[0], unit[1]) for unit in document_prose_units(document, relative)}
     required.update((unit[0], unit[1]) for unit in document_attribute_units(document, relative))
     if runtime_labels is None:
-        runtime_labels = read_runtime(root, path)
+        if units is None:
+            units = list(runtime_units(root))
+        runtime_labels = document_runtime(root, path, document, units)
     required.update(("runtime", text) for text in runtime_labels)
     figures = set()
     figure_root = (site / "assets/figures").resolve()
@@ -713,7 +725,7 @@ def required_messages(root, path, template, *, runtime_labels=None):
                     figures.add("figure:" + target.name)
     if figures:
         required.update((entry.msgctxt, entry.msgid) for entry in template if entry.msgctxt in figures)
-    return required
+    return required, runtime_labels
 
 
 def render_fallback(root, path, language, page_languages, messages, suggestions=None):
@@ -753,11 +765,10 @@ def build_translations(root, destination, finalize=None):
                 raise ValueError(f"Translation would overwrite website/public/{route.as_posix()}")
     catalogs = {language["code"]: checked_catalog(root, language, template)[0] for language in editions}
     units = list(runtime_units(root))
-    runtime_labels = {path: read_runtime(root, path, units=units) for path in pages}
-    required = {
-        path.relative_to(site).as_posix(): required_messages(root, path, template, runtime_labels=runtime_labels[path])
-        for path in pages
-    }
+    runtime_labels, required = {}, {}
+    for path in pages:
+        keys, runtime_labels[path] = page_requirements(root, path, template, units=units)
+        required[path.relative_to(site).as_posix()] = keys
     page_languages = {relative: {"en"} | {code for code, messages in catalogs.items() if keys <= messages.keys()} for relative, keys in required.items()}
     suggestions = {"en": (SUGGESTION_OFFER, SUGGESTION_DISMISS)}
     for code, messages in catalogs.items():

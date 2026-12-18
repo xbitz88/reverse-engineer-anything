@@ -1169,6 +1169,21 @@ class WebsiteTranslationChecks(unittest.TestCase):
             parse.assert_called_once_with(source, track_attribute_spans=True)
         self.assertEqual(translated, '<img alt="Ouvrir" src="a.svg" title="A &amp; B"><input placeholder="Rechercher">')
 
+    def test_standalone_text_uses_document_line_offsets(self):
+        class Source(str):
+            scans = 0
+
+            def count(self, value, *args):
+                if value == "\n" and args:
+                    self.scans += 1
+                return super().count(value, *args)
+
+        source = Source("<div>First</div>\n<div>\nSecond</div>\n<aside>Third</aside>")
+        units = prose_units(source, "guide")
+        self.assertEqual([(text, line) for _, text, _, _, _, line in units],
+                         [("First", 1), ("Second", 2), ("Third", 4)])
+        self.assertEqual(source.scans, 0)
+
     def test_entity_spans_stop_before_the_next_source_character(self):
         source = "<p>Go &#65! &copy, &#x42<b>now</b> &amp; wait</p>"
         context, text, slots, *_ = prose_units(source, "guide")[0]
@@ -1558,6 +1573,20 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 keys = required_messages(root, page, template, runtime_labels=["Close"])
             self.assertEqual(keys, {("page:index.html", "Start here"), ("page:index.html", "Diagram"),
                                     ("figure:chart.svg", "Step"), ("runtime", "Close")})
+            self.assertEqual(parse.call_count, 1)
+
+    def test_runtime_discovery_reuses_the_readiness_document(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / "website/public/assets"
+            assets.mkdir(parents=True)
+            (assets / "used.js").write_text('t("Next"); t("Previous");')
+            (assets / "other.js").write_text('t("Other");')
+            page = assets.parent / "index.html"
+            page.write_text('<p>Guide</p><script src="assets/used.js?v=2"></script>')
+            with patch.object(website_i18n, "Document", wraps=Document) as parse:
+                keys = required_messages(root, page, [])
+            self.assertEqual(keys, {("page:index.html", "Guide"), ("runtime", "Next"), ("runtime", "Previous")})
             self.assertEqual(parse.call_count, 1)
 
     def test_linked_figures_require_translations_even_without_an_image_tag(self):
