@@ -112,6 +112,8 @@
 
 ### Fixes
 
+- Identify wxapkg files cut after both header marks and report the available and required header bytes. [#21042](https://github.com/morluto/rea/pull/21042). Thanks @XiaoBinGan.
+
 - Report exact changes in one-line pseudocode and assembly comparisons even when a busy system delays processing.
 
 - Name the containing directory and `source_paths` selection when `analyze_javascript_application` receives a single JavaScript or TypeScript source file, in the refusal text, `details.diagnostics.suggested_arguments` and the CLI and MCP remediation. The selection names the resolved file as directory inventory spells it. The error code stays `unsupported_target`.
@@ -339,6 +341,8 @@
 
 - Speed up desktop draft guard generation by reusing sibling pairings across checks on the same XML list. [#20608](https://github.com/morluto/rea/pull/20608). Thanks @2SinceJuly.
 
+- Reuse named XML siblings while drafting checks for added records, with at most one excluded-member list per tag. [#21044](https://github.com/morluto/rea/pull/21044). Thanks @XiaoBinGan.
+
 - Keep authenticated Evidence when a target snapshot includes the entire retained bundle, saving repeated validation during export.
 
 - Keep original file digests when retrying a desktop checkpoint after a write failure. [#19844](https://github.com/morluto/rea/pull/19844). Thanks @ShuaixinHuang.
@@ -524,6 +528,8 @@
 - Build the Windows OpenCode test package once through npm's packaging hook.
 
 - Run installed-package and portable Windows CI checks in parallel.
+
+- Run Linux package installation checks in parallel using separate install prefixes.
 
 - Use the Actions runner’s temporary directory for Windows package installs and updates.
 
@@ -973,6 +979,8 @@
 - Verify Windows-only modules against Windows results even when other selected modules pass on Linux. Schedule affected Windows tests when the package lane is absent.
 
 - Keep Git diagnostics out of the comparison revision when running `test:changed` with tracing enabled. [#19980](https://github.com/morluto/rea/pull/19980). Thanks @Plastic-time.
+
+- Preserve uncertainty in PR CI health when a workflow run lists malformed pull-request associations. [#21019](https://github.com/morluto/rea/pull/21019). Thanks @XiaoBinGan.
 
 - Reduce browser scenario comparison time by selecting applicable normalization rules once per artifact. [#20273](https://github.com/morluto/rea/pull/20273). Thanks @ShuaixinHuang01.
 
