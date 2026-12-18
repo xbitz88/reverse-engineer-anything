@@ -8,6 +8,8 @@
 
 - Skip native MCP registration runs for changes confined to the Vitest project inventory.
 
+- Verify portable Windows file digests concurrently to reduce package verification time on local drives and UNC shares.
+
 ### Features
 
 - Preview hot/cold MCP tool names and descriptions with `load=false`, then load the selected tools by exact name.
@@ -139,6 +141,8 @@
 - Guide CLI and MCP users to extract firmware regions and verify the CPU and entry address before opening them as code. [#20824](https://github.com/morluto/rea/pull/20824). Thanks @Entrpi.
 
 - Report truncated devicetree headers and blobs with their available and required byte counts. [#20929](https://github.com/morluto/rea/pull/20929). Thanks @2SinceJuly.
+
+- Report cut .NET CLI headers as truncated with their available and required bytes during inspection and extraction. [#21101](https://github.com/morluto/rea/pull/21101). Thanks @XiaoBinGan.
 
 - Report incomplete Python bytecode magic and headers as truncated with their available and required byte counts. [#20967](https://github.com/morluto/rea/pull/20967). Thanks @2SinceJuly.
 
