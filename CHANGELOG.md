@@ -144,6 +144,8 @@
 
 - Explain a `trace_javascript_semantics` result without seed matches: name the semantic node retention control that stopped the analyzed graph early, and the numeric value to pass when a literal seed is numeric text such as `"30000"`.
 
+- Recognize a Windows Prefetch file cut after the `MAM` magic and report the available and required header bytes. [#21144](https://github.com/morluto/rea/pull/21144). Thanks @XiaoBinGan.
+
 - Describe the `trace_javascript_semantics` seed kinds, numeric literal matching and directions, advertise a property-seed example, and show the required `property_keys` of `javascript-facts` views in `inspect_analysis_view`, since the compact MCP schema reduces `query` and `view` to plain objects.
 
 - Avoid allocating escaped JSON text beyond the remaining byte budget when measuring long strings in reports and Evidence.
@@ -168,6 +170,8 @@
 
 - Report cut .NET CLI headers as truncated with their available and required bytes during inspection and extraction. [#21101](https://github.com/morluto/rea/pull/21101). Thanks @XiaoBinGan.
 
+- Report the available and required bytes when a signed systemd journal header is cut short. [#21152](https://github.com/morluto/rea/pull/21152). Thanks @2SinceJuly.
+
 - Report incomplete Python bytecode magic and headers as truncated with their available and required byte counts. [#20967](https://github.com/morluto/rea/pull/20967). Thanks @2SinceJuly.
 
 - Report Go build-info headers cut before 32 bytes as truncated with the available and required byte counts. [#21143](https://github.com/morluto/rea/pull/21143). Thanks @XiaoBinGan.
@@ -191,6 +195,8 @@
 - Point unsupported OpusHead version errors to the version byte after the Ogg page header and segment table.
 
 - Publish translated website pages when authored HTML uses valid unquoted attributes. [#21061](https://github.com/morluto/rea/pull/21061). Thanks @XiaoBinGan.
+
+- Publish sharing metadata on website pages with an implied HTML head, including pages where body text ends the head. [#21151](https://github.com/morluto/rea/pull/21151). Thanks @XiaoBinGan.
 
 - Publish sharing metadata and Markdown links on website pages whose head ends at the body start tag. [#21139](https://github.com/morluto/rea/pull/21139). Thanks @XiaoBinGan.
 
