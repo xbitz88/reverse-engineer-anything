@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run the Windows portable command regressions once in the capability job, saving the duplicate full-duplex test run.
+
 - Skip native MCP registration runs for changes confined to the Vitest project inventory.
 
 ### Features
@@ -132,6 +134,8 @@
 
 - Keep values such as `--json` attached to the CLI option that takes them. [#20510](https://github.com/morluto/rea/pull/20510). Thanks @Anurag-5ingh.
 
+- Guide CLI and MCP users to extract firmware regions and verify the CPU and entry address before opening them as code. [#20824](https://github.com/morluto/rea/pull/20824). Thanks @Entrpi.
+
 - Report truncated devicetree headers and blobs with their available and required byte counts. [#20929](https://github.com/morluto/rea/pull/20929). Thanks @2SinceJuly.
 
 - Report incomplete Python bytecode magic and headers as truncated with their available and required byte counts. [#20967](https://github.com/morluto/rea/pull/20967). Thanks @2SinceJuly.
@@ -147,6 +151,8 @@
 - Preserve literal placeholder text inside code examples in website translations. [#20917](https://github.com/morluto/rea/pull/20917). Thanks @ShuaixinHuang.
 
 - Point unsupported OpusHead version errors to the version byte after the Ogg page header and segment table.
+
+- Publish translated website pages when authored HTML uses valid unquoted attributes. [#21061](https://github.com/morluto/rea/pull/21061). Thanks @XiaoBinGan.
 
 - Report incomplete zlib streams in compressed Flash SWF files as truncated. [#20870](https://github.com/morluto/rea/pull/20870). Thanks @2SinceJuly.
 
@@ -582,6 +588,8 @@
 - Warn when UF2 numbering cannot establish which captured blocks belong to the same image. [#20525](https://github.com/morluto/rea/pull/20525). Thanks @Entrpi.
 
 - Speed up ESP image inspection when large ranges contain only erased flash.
+
+- Report the available and required header bytes when an explicitly selected ESP8266 image ends inside its header. [#21046](https://github.com/morluto/rea/pull/21046). Thanks @XiaoBinGan.
 
 - Settle pending reads when the UEFI LZMA frame reader closes. [#19654](https://github.com/morluto/rea/pull/19654). Thanks @ShuaixinHuang01.
 
@@ -1236,6 +1244,8 @@
 - Resolve TypeScript ambient namespace and global declarations, and preserve writes through qualified import aliases in JavaScript application analysis. [#19012](https://github.com/morluto/rea/pull/19012). Thanks @rekcilyssup.
 
 - Bound model-artifact pages by their serialized size while preserving every selected row, including isolated oversized rows and subsequent pages. [#18523](https://github.com/morluto/rea/pull/18523). Thanks @xu91102.
+
+- Report available and required bytes when recognized safetensors headers or declared tensor data end early. [#21055](https://github.com/morluto/rea/pull/21055). Thanks @2SinceJuly.
 
 - Compare artifact occurrences by merging their ordered logical paths.
 
