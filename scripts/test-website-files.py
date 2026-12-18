@@ -182,6 +182,28 @@ class WebsiteRepositoryFragmentChecks(unittest.TestCase):
                 "website/index.md: missing repository target: ../docs/missing.md#top",
             ])
 
+    def test_repository_links_ignore_headings_inside_inert_templates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website").mkdir()
+            (root / "docs").mkdir()
+            (root / "docs/guide.md").write_text(
+                "<template>\n\n## Draft heading\n\n## Draft child\n\n</template>\n\n"
+                "## Live heading\n\n## Live child\n",
+                encoding="utf-8",
+            )
+            (root / "website/index.md").write_text(
+                "[Draft](../docs/guide.md#draft-heading) "
+                "[Draft child](../docs/guide.md#draft-child) "
+                "[Live](../docs/guide.md#live-heading) "
+                "[Live child](../docs/guide.md#live-child)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(VERIFY.check_repository_links(root), [
+                "website/index.md: missing Markdown fragment: ../docs/guide.md#draft-heading",
+                "website/index.md: missing Markdown fragment: ../docs/guide.md#draft-child",
+            ])
+
 
 class WebsiteNamedAnchorChecks(unittest.TestCase):
     def test_named_anchors_inside_templates_are_inert(self):
@@ -264,6 +286,49 @@ class WebsiteEditionAttributeChecks(unittest.TestCase):
         for source, expected in cases:
             with self.subTest(source=source):
                 self.assertIn(expected, render(source))
+
+
+class WebsiteSelfClosingTemplateChecks(unittest.TestCase):
+    def test_self_closing_template_keeps_following_content_inert(self):
+        source = (
+            '<a href="live.html">Live</a>'
+            '<template/><a href="inert.html">Inert</a><img src="inert.png">'
+            '<div id="ghost"></div></template>'
+            '<a href="after.html">After</a>'
+        )
+        self.assertEqual(list(VERIFY.markdown_references(source)), ["live.html", "after.html"])
+        metadata = VERIFY.PageMetadata()
+        metadata.feed(
+            '<html lang="en"><head><title>Guide</title>'
+            '<template/><meta name="robots" content="noindex">'
+            '<meta name="description" content="Draft"></template>'
+            '<meta name="description" content="Live"></head></html>'
+        )
+        self.assertFalse(metadata.noindex)
+        self.assertEqual(metadata.descriptions, ["Live"])
+
+    def test_inert_template_markup_does_not_supply_or_require_page_fragments(self):
+        source = (
+            '[Live](live.md)\n\n<template/>\n\n[Inert](inert.md)\n\n</template>\n\n'
+            '[After](after.md)\n'
+        )
+        self.assertEqual(list(VERIFY.markdown_references(source)), ["live.md", "after.md"])
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<html lang="en"><head><title>Guide</title></head><body>'
+                '<h1>Guide</h1><div id="live"></div>'
+                '<template/><a href="missing.html">Inert</a><div id="ghost"></div></template>'
+                '<a href="#ghost">Ghost</a><a href="#live">Live</a></body></html>',
+                encoding="utf-8",
+            )
+            errors = [
+                error for error in VERIFY.check_site(site)[3]
+                if error.startswith("index.html:") and (
+                    "missing local target" in error or "missing HTML fragment" in error
+                )
+            ]
+        self.assertEqual(errors, ["index.html: missing HTML fragment: #ghost"])
 
 
 if __name__ == "__main__":
