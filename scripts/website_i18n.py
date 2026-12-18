@@ -198,10 +198,17 @@ class Document(HTMLParser):
         self.stack[-1].children.append((self.position(), self.position() + len(data)))
 
     def handle_entityref(self, name):
-        self.handle_data("&" + name + ";")
+        self.record_reference(len(name) + 1)
 
     def handle_charref(self, name):
-        self.handle_data("&#" + name + ";")
+        self.record_reference(len(name) + 2)
+
+    def record_reference(self, length):
+        start = self.position()
+        end = start + length
+        if self.source.startswith(";", end):
+            end += 1
+        self.stack[-1].children.append((start, end))
 
 
 def skipped(node):
@@ -299,6 +306,8 @@ def attribute_units(source, path, *, track_attribute_spans=False):
     from website import DEFAULT_IMAGE_ALT
     units = []
     document = Document(source, track_attribute_spans=track_attribute_spans)
+    header_start = source.find("<!-- website:header:start -->")
+    header_end = source.find("<!-- website:header:end -->")
     for node in document.nodes:
         if skipped(node):
             continue
@@ -308,7 +317,8 @@ def attribute_units(source, path, *, track_attribute_spans=False):
         for name in names:
             text = node.attrs.get(name)
             if text and translatable(text):
-                context = "shared" if "<!-- website:header:start -->" in source[:node.start] and "<!-- website:header:end -->" not in source[:node.start] else "page:" + path
+                in_header = 0 <= header_start < node.start and (header_end < 0 or node.start < header_end)
+                context = "shared" if in_header else "page:" + path
                 if text == DEFAULT_IMAGE_ALT and name == "content":
                     context = "shared"
                 units.append((context, text, {}, node, name))

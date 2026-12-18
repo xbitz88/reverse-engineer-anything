@@ -219,6 +219,20 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
                 with self.subTest(url=url):
                     self.assertEqual(audit_fixture_url(url)["status"], expected)
 
+    def test_protocol_failures_leave_other_audit_results_available(self):
+        from http.client import BadStatusLine, LineTooLong
+
+        urls = ["https://example.org/" + name for name in ("bad", "long", "missing")]
+        failures = [BadStatusLine("invalid"), LineTooLong("header"),
+                    HTTPError(urls[-1], 404, "Not Found", {}, None)]
+        with patch.object(AUDIT, "urlopen", side_effect=failures):
+            reports = [
+                AUDIT.audit_url((url, [AUDIT.AuthoredReference("guide.md", url)]))
+                for url in urls
+            ]
+        self.assertEqual([report["status"] for report in reports], ["unknown", "unknown", "broken"])
+        self.assertEqual([report["url"] for report in reports], urls)
+
     def test_malformed_external_links_do_not_hide_other_audit_results(self):
         invalid = (
             "https://[::1/guide",
@@ -454,6 +468,36 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
         self.assertEqual([node.tag for node in menus], ["details"])
         self.assertNotIn("open", menus[0].attrs)
         self.assertIn("data-home-nav", menus[0].attrs)
+
+    def test_archive_check_reports_missing_and_stale_sources_together(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            source = site / "examples/notes-electron"
+            source.mkdir(parents=True)
+            for name in PREPARE.EXAMPLE_FILES:
+                (source / name).write_bytes(b"initial")
+            PREPARE.prepare_notes_example(site)
+            self.assertEqual(VERIFY.check_example_archive(site), [])
+            (source / "main.js").unlink()
+            (source / "renderer.js").write_bytes(b"changed")
+            self.assertCountEqual(VERIFY.check_example_archive(site), [
+                "Notes example ZIP has missing source: notes-example/main.js",
+                "Notes example ZIP has stale source: notes-example/renderer.js",
+            ])
+
+            read_member = VERIFY.ZipFile.read
+
+            def read_with_crc_error(archive, name):
+                if name == "notes-example/main.js":
+                    raise VERIFY.BadZipFile("Bad CRC-32 for main.js")
+                return read_member(archive, name)
+
+            with patch.object(VERIFY.ZipFile, "read", autospec=True, side_effect=read_with_crc_error):
+                self.assertCountEqual(VERIFY.check_example_archive(site), [
+                    "Notes example ZIP cannot be read: Bad CRC-32 for main.js",
+                    "Notes example ZIP has missing source: notes-example/main.js",
+                    "Notes example ZIP has stale source: notes-example/renderer.js",
+                ])
 
     def test_electron_guide_renderer_matches_download(self):
         public = ROOT / "website/public"
@@ -772,6 +816,22 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                         "website/README.md: missing repository target: ../../outside.md",
                     ])
 
+    def test_file_links_cannot_request_directory_routes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "guide").mkdir()
+            (site / "guide/index.html").write_text("<h1>Guide</h1>")
+            (site / "app.js").write_text("")
+            (site / "index.html").write_text(
+                '<script src="app.js/"></script><a href="https://rea.tools/app.js/?v=2">Bad</a>'
+                '<a href="guide/">Guide</a><script src="app.js?v=2"></script>'
+            )
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([error for error in errors if "missing local target" in error], [
+                "index.html: missing local target: app.js/",
+                "index.html: missing local target: https://rea.tools/app.js/?v=2",
+            ])
+
     def test_site_resolution_is_shared_per_run_without_dropping_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory).resolve()
@@ -896,6 +956,14 @@ class WebsiteTranslationChecks(unittest.TestCase):
             parse.assert_called_once_with(source, track_attribute_spans=True)
         self.assertEqual(translated, '<img alt="Ouvrir" src="a.svg" title="A &amp; B"><input placeholder="Rechercher">')
 
+    def test_entity_spans_stop_before_the_next_source_character(self):
+        source = "<p>Go &#65! &copy, &#x42<b>now</b> &amp; wait</p>"
+        context, text, slots, *_ = prose_units(source, "guide")[0]
+        self.assertEqual(text, "Go A! ©, B{ph0}now{ph1} & wait")
+        self.assertEqual(slots, {"ph0": "<b>", "ph1": "</b>"})
+        rendered = website_i18n.render_prose(source, "guide", {(context, text): text})
+        self.assertEqual(rendered, "<p>Go A! ©, B<b>now</b> &amp; wait</p>")
+
     def test_translation_keeps_malformed_references_for_the_verifier(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -932,6 +1000,17 @@ class WebsiteTranslationChecks(unittest.TestCase):
         for edits in ([(-1, 1, "")], [(2, 1, "")], [(0, 2, ""), (1, 3, "")]):
             with self.subTest(edits=edits), self.assertRaises(ValueError):
                 apply_edits("abc", edits)
+
+    def test_attribute_context_tracks_shared_header_boundaries(self):
+        source = ('<img alt="Before"><!-- website:header:start -->'
+                  '<img alt="Inside" title="Label"><!-- website:header:end --><img alt="After">')
+        def contexts(html):
+            return {text: context for context, text, *_ in website_i18n.attribute_units(html, "guide")}
+
+        self.assertEqual(contexts(source), {
+            "Before": "page:guide", "Inside": "shared", "Label": "shared", "After": "page:guide",
+        })
+        self.assertEqual(contexts('<img alt="Outside">'), {"Outside": "page:guide"})
 
     def test_language_switcher_preserves_encoded_paths_under_both_site_prefixes(self):
         with tempfile.TemporaryDirectory() as directory:
