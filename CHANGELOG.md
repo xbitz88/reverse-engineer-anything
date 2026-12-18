@@ -365,6 +365,8 @@
 
 - Keep counters independent when replaying captured creates whose field names contain slashes or collection paths. [#20032](https://github.com/morluto/rea/pull/20032). Thanks @ShuaixinHuang01.
 
+- Avoid filtering the same analysis view twice when its first row exceeds the page budget.
+
 - Speed up analysis views with long lists of limitations or unknowns while preserving required messages and omission counts.
 
 - Speed up MCP suggestions for manifest and occurrence IDs by reusing validated IDs and filtering them as you type.
@@ -444,6 +446,7 @@
 
 - Build and verify source-owned conformance fixtures once per CI run as part of reconstruction readiness.
 
+- Limit Windows cross-build checkouts for OpenCode, Cutter and Ghidra to the files needed to build their native artifacts.
 - Build the Windows OpenCode test package once through npm's packaging hook.
 
 - Run installed-package and portable Windows CI checks in parallel.
@@ -601,6 +604,8 @@
 - Release interruption waiters after each completed or rejected filesystem step. [#19490](https://github.com/morluto/rea/pull/19490). Thanks @ShuaixinHuang01.
 
 - Keep all equally shallow launch candidates when inspecting releases with many executables. [#19780](https://github.com/morluto/rea/pull/19780). Thanks @ShuaixinHuang01.
+
+- Speed up page sizing for multiline Evidence and tab-separated text.
 
 - Size long escaped JSON strings faster while preserving bounded budget checks and exact UTF-8 lengths.
 
