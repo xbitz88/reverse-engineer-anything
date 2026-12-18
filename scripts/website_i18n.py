@@ -15,7 +15,7 @@ from urllib.parse import quote, unquote, urlunsplit
 
 import polib
 
-from website_references import local_reference
+from website_references import local_reference, reference_attributes
 
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
@@ -440,10 +440,12 @@ def extract_catalogs(root, check=False):
     directory = root / "website/locales"
     target = directory / "messages.pot"
     changed = []
-    if not target.exists() or target.read_text(encoding="utf-8") != str(template):
+    pending = {}
+    template_text = str(template)
+    if not target.exists() or target.read_text(encoding="utf-8") != template_text:
         changed.append(target)
         if not check:
-            template.save(target)
+            pending[target] = template_text.encode("utf-8")
     expected = {(entry.msgctxt, entry.msgid) for entry in template}
     for language in inventory[1:]:
         path = directory / language["code"] / "messages.po"
@@ -455,8 +457,10 @@ def extract_catalogs(root, check=False):
             catalog.merge(template)
             catalog.metadata.update(template.metadata)
             catalog.metadata["Language"] = language["code"]
-            path.parent.mkdir(parents=True, exist_ok=True)
-            catalog.save(path)
+            pending[path] = str(catalog).encode("utf-8")
+    for path, content in pending.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
     if check and changed:
         raise ValueError("Translation sources changed: " + ", ".join(str(path.relative_to(root)) for path in changed[:8]) + ". Run python3 scripts/website.py translations extract, then update the affected msgstr entries.")
     print(f"{'Checked' if check else 'Extracted'} {len(template)} source messages for {len(inventory) - 1} translation catalogs.")
@@ -466,11 +470,18 @@ def extract_catalogs(root, check=False):
 def fields(text):
     """Validate named format fields without accepting conversion or format instructions."""
     result = []
-    for _, name, specification, conversion in Formatter().parse(text):
+    placeholders = PLACEHOLDER.finditer(text)
+    offset = 0
+    for literal, name, _, _ in Formatter().parse(text):
+        offset += len(literal) + literal.count("{") + literal.count("}")
         if name is not None:
-            if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", name) or specification or conversion:
+            match = next(placeholders, None)
+            if match is None or match.start() != offset or match[1] != name:
                 raise ValueError(f"Unsupported translation placeholder: {name}")
             result.append(name)
+            offset = match.end()
+    if next(placeholders, None) is not None:
+        raise ValueError(f"Unsupported translation placeholder syntax: {text[:100]}")
     return Counter(result)
 
 
@@ -604,7 +615,13 @@ def replace_language_markup(source, root, relative, code, available, suggestions
     """Derive selectors and alternates from the same page-level completeness decision."""
     selector, alternates = language_markup(root, relative, code, available, suggestions)
     document = LanguageDocument(source)
-    picker = next(node for node in document.nodes if node.tag == "details" and node.attrs.get("class") == "language-picker")
+    pickers = [
+        node for node in document.nodes
+        if node.tag == "details" and "language-picker" in re.split(r"[ \t\r\n\f]+", node.attrs.get("class") or "")
+    ]
+    if len(pickers) != 1:
+        raise ValueError(f"{relative}: expected one language picker, found {len(pickers)}")
+    picker = pickers[0]
     edits = [(picker.start, picker.end, selector)]
     if head_content:
         head = next(node for node in document.nodes if node.tag == "head")
@@ -648,7 +665,7 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
                     replacements.append(attribute_edit(node, "content", metadata.titles[0]))
                 elif property_key == "og:description" or name == "twitter:description":
                     replacements.append(attribute_edit(node, "content", metadata.descriptions[0]))
-        for attribute in ("href", "src"):
+        for attribute in reference_attributes(node.tag):
             if attribute not in node.attrs:
                 continue
             reference = node.attrs[attribute]
@@ -717,7 +734,7 @@ def page_requirements(root, path, template, *, runtime_labels=None, units=None):
     figures = set()
     figure_root = (site / "assets/figures").resolve()
     for node in document.nodes:
-        for attribute in ("src", "href"):
+        for attribute in reference_attributes(node.tag):
             reference = local_reference(node.attrs.get(attribute) or "")
             if reference is not None:
                 target = (path.parent / unquote(reference.path)).resolve()

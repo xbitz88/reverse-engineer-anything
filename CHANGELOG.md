@@ -192,6 +192,8 @@
 
 - Report unreached tail objects in truncated systemd journals and preserve overflow diagnostics for oversized offsets. [#20231](https://github.com/morluto/rea/pull/20231). Thanks @751836594.
 
+- Report a truncated PyInstaller PYZ header when the archive signature is present. [#21015](https://github.com/morluto/rea/pull/21015). Thanks @XiaoBinGan.
+
 - Include PyTorch tensors used as dictionary keys and preserve a tensor's unique value path when it also appears as a key. [#20464](https://github.com/morluto/rea/pull/20464). Thanks @mvanhorn.
 
 - Keep IL2CPP version 108 string samples readable when the byte limit splits a UTF-8 character. [#20556](https://github.com/morluto/rea/pull/20556). Thanks @mvanhorn.
@@ -373,6 +375,8 @@
 - Index native symbol names once for P/Invoke verification instead of rescanning every symbol for each import, preserving candidate order and platform-specific matching. [#20069](https://github.com/morluto/rea/pull/20069) Thanks @Plastic-time.
 
 - Report unindexed bytes after the last GGUF tensor and preserve complete range coverage for the writer’s final alignment padding. [#19862](https://github.com/morluto/rea/pull/19862). Thanks @SwintexD.
+
+- Report a truncated GGUF header with the available and required byte counts. [#21016](https://github.com/morluto/rea/pull/21016). Thanks @2SinceJuly.
 
 - Reuse a single parse when restoring streamed analysis snapshots with sufficient heap headroom, and verify the file bytes on reread.
 
@@ -606,6 +610,8 @@
 - Speed up MCP resource reads for retained Evidence with long plain text fields.
 
 - Show MCP agents how to retrieve complete retained Evidence in one resource read.
+
+- When a completed MCP result exceeds the response budget and its Evidence is retained without an owner view, return `inspect_analysis_view` continuation arguments that page the exact Evidence JSON (`evidence-json`), instead of directing agents to export the whole investigation.
 
 - Measure both MCP Evidence resource response limits with one bounded JSON escape per chunk.
 
@@ -962,7 +968,7 @@
 
 - Reuse sorted endpoint positions when building ELF unwind interval indexes.
 
-- Verify Windows-only modules against Windows results even when other selected modules pass on Linux.
+- Verify Windows-only modules against Windows results even when other selected modules pass on Linux. Schedule affected Windows tests when the package lane is absent.
 
 - Keep Git diagnostics out of the comparison revision when running `test:changed` with tracing enabled. [#19980](https://github.com/morluto/rea/pull/19980). Thanks @Plastic-time.
 
