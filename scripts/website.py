@@ -219,8 +219,8 @@ def authored_markdown(root):
     """Discover website documentation while excluding local environments and vendors."""
     site = root / "website"
     return [
-        path for path in sorted(site.rglob("*.md"))
-        if not any(part.startswith(".") or part in ("node_modules", "__pycache__")
+        path for path in sorted(site.rglob("*.[mM][dD]"))
+        if path.is_file() and not any(part.startswith(".") or part in ("node_modules", "__pycache__")
                    for part in path.relative_to(site).parts)
         and "_site" not in path.relative_to(site).parts
     ]
@@ -245,6 +245,7 @@ class HeadTitleParser(HTMLParser):
         self.in_title = False
         self.titles = []
         self.head_end_position = None
+        self.body_end_position = None
 
     def handle_starttag(self, tag, attrs):
         if tag == "head":
@@ -254,6 +255,8 @@ class HeadTitleParser(HTMLParser):
             self.titles.append("")
 
     def handle_endtag(self, tag):
+        if tag == "body" and self.body_end_position is None:
+            self.body_end_position = self.getpos()
         if tag == "head":
             if self.in_head and self.head_end_position is None:
                 self.head_end_position = self.getpos()
@@ -267,9 +270,16 @@ class HeadTitleParser(HTMLParser):
 
     def head_end_offset(self, source):
         """Locate the first explicit head end tag in the same source."""
-        if self.head_end_position is None:
+        return self.end_offset(source, self.head_end_position)
+
+    def body_end_offset(self, source):
+        return self.end_offset(source, self.body_end_position)
+
+    @staticmethod
+    def end_offset(source, position):
+        if position is None:
             return None
-        line, column = self.head_end_position
+        line, column = position
         preceding = source.split("\n", line - 1)[:-1]
         return sum(len(part) + 1 for part in preceding) + column
 
@@ -471,6 +481,8 @@ def main():
     root = Path(__file__).resolve().parent.parent
     try:
         if args.command == "translations":
+            if args.action == "extract" and (args.language is not None or args.strict):
+                parser.error("--language and --strict apply to translations status or check only. Extract updates all catalogs.")
             from website_i18n import checked_catalog, extract_catalogs, languages
             template = extract_catalogs(root, check=args.action != "extract")
             if args.action != "extract":

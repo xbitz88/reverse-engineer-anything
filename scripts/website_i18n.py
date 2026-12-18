@@ -132,7 +132,7 @@ class Node:
     def __init__(self, tag, attrs, start, open_end, line):
         self.tag, self.attrs, self.start, self.open_end = tag, dict(attrs), start, open_end
         self.end_start, self.end, self.line = open_end, open_end, line
-        self.quoted_spans = None
+        self.attribute_spans = None
         self.children = []
         self.parent = None
 
@@ -164,7 +164,7 @@ class Document(HTMLParser):
         raw = self.get_starttag_text()
         node = Node(tag, attrs, start, start + len(raw), self.getpos()[0])
         if self.track_attribute_spans and attrs:
-            node.quoted_spans = {}
+            node.attribute_spans = {}
             cursor = tagfind_tolerant.match(raw, 1).end()
             for name, _ in attrs:
                 match = attrfind_tolerant.match(raw, cursor)
@@ -172,10 +172,12 @@ class Document(HTMLParser):
                     raise ValueError(f"Cannot locate {name} on line {node.line}")
                 cursor = match.end()
                 value = match[3]
-                if name in node.quoted_spans or not value or value[0] not in ("'", '"'):
-                    node.quoted_spans[name] = None
+                if name in node.attribute_spans or not value:
+                    node.attribute_spans[name] = None
                 else:
-                    node.quoted_spans[name] = start + match.start(3), start + match.end(3)
+                    node.attribute_spans[name] = (
+                        start + match.start(3), start + match.end(3), value[0] in ("'", '"')
+                    )
         node.parent = self.stack[-1]
         node.parent.children.append(node)
         self.nodes.append(node)
@@ -211,10 +213,14 @@ class Document(HTMLParser):
         self.stack[-1].children.append((start, end))
 
 
+def translation_disabled(node):
+    return "data-i18n-skip" in node.attrs or (node.attrs.get("translate") or "").lower() == "no"
+
+
 def skipped(node):
     """Respect protected evidence and explicit exclusions throughout a subtree."""
     while node:
-        if node.tag in PROTECTED or "data-i18n-skip" in node.attrs or node.attrs.get("translate") == "no":
+        if node.tag in PROTECTED or translation_disabled(node):
             return True
         node = node.parent
     return False
@@ -242,7 +248,7 @@ def unit_text(document, node):
     def visit(child):
         if not isinstance(child, Node):
             parts.append(unescape(document.source[child[0]:child[1]]))
-        elif child.tag in {"code", "kbd"} or "data-i18n-skip" in child.attrs or child.attrs.get("translate") == "no":
+        elif child.tag in {"code", "kbd"} or translation_disabled(child):
             parts.append(slot(document.source[child.start:child.end]))
         else:
             parts.append(slot(document.source[child.start:child.open_end]))
@@ -499,11 +505,13 @@ def checked_catalog(root, language, template, strict=False):
     return messages, missing
 
 
-def attribute_edit(node, name, value):
-    span = node.quoted_spans.get(name) if node.quoted_spans is not None else None
-    if span is None:
-        raise ValueError(f"Expected one quoted {name} attribute on line {node.line}")
-    return (*span, '"' + escape(value, quote=True) + '"')
+def attribute_edit(node, name, value, *, allow_unquoted=False):
+    span = node.attribute_spans.get(name) if node.attribute_spans is not None else None
+    if span is None or not (span[2] or allow_unquoted):
+        expected = "explicit" if allow_unquoted else "quoted"
+        raise ValueError(f"Expected one {expected} {name} attribute on line {node.line}")
+    start, end, _ = span
+    return (start, end, '"' + escape(value, quote=True) + '"')
 
 
 def apply_edits(source, edits):
@@ -540,15 +548,17 @@ def render_prose(source, relative, messages):
     return apply_edits(source, edits)
 
 
-def relative_reference(reference, source_path, output_path, site, available, code, figures):
+def relative_reference(reference, source_path, output_path, site, available, code, figures, *, resolved_site=None):
     """Resolve links once, keeping assets shared and reading links in the selected edition."""
     parsed = local_reference(reference)
     if parsed is None:
         return reference
     target = (source_path.parent / unquote(parsed.path)).resolve()
-    if not target.is_relative_to(site.resolve()):
+    if resolved_site is None:
+        resolved_site = site.resolve()
+    if not target.is_relative_to(resolved_site):
         raise ValueError(f"Reference leaves the website: {reference}")
-    relative = target.relative_to(site.resolve())
+    relative = target.relative_to(resolved_site)
     lookup = relative / "index.html" if target.is_dir() else relative
     if lookup.as_posix() in available and code != "en":
         relative = Path(code) / relative
@@ -582,6 +592,7 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
     code = language["code"]
     output_path = site / localized_path(relative, code)
     canonical = page_url(site, output_path)
+    resolved_site = site.resolve()
     replacements = []
     for node in Document(source, track_attribute_spans=True).nodes:
         if "data-language" in node.attrs:
@@ -591,7 +602,10 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
                 replacements.append((node.open_end - 1, node.open_end - 1, ' data-translation-fallback="true"'))
             else:
                 replacements.append(attribute_edit(node, "lang", code))
-                replacements.append((node.open_end - 1, node.open_end - 1, f' dir="{language["dir"]}"'))
+                if "dir" in node.attrs:
+                    replacements.append(attribute_edit(node, "dir", language["dir"], allow_unquoted=True))
+                else:
+                    replacements.append((node.open_end - 1, node.open_end - 1, f' dir="{language["dir"]}"'))
         if node.tag == "meta":
             name, property_key = head_meta_keys(node.attrs)
             if property_key == "og:url":
@@ -608,7 +622,9 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
             if attribute == "href" and node.tag == "link" and "canonical" in link_relations(node.attrs):
                 value = canonical
             else:
-                value = relative_reference(reference, source_path, output_path, site, available, code, figures)
+                value = relative_reference(
+                    reference, source_path, output_path, site, available, code, figures, resolved_site=resolved_site,
+                )
             replacements.append(attribute_edit(node, attribute, value))
     return apply_edits(source, replacements)
 
