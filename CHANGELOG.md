@@ -192,6 +192,8 @@
 
 - Verify U-Boot uImage payload CRCs with larger reads and one reusable buffer.
 
+- Report short U-Boot uImage headers as truncated with the available and required byte counts. [#20892](https://github.com/morluto/rea/pull/20892). Thanks @2SinceJuly.
+
 - Pin the optional Frida runtime's minimatch dependency to 11.0.10 in the source lockfile and packaged shrinkwrap.
 
 - Speed up package verification by fetching locked platform archives in one npm command and checking every digest before extraction.
@@ -479,6 +481,8 @@
 - Run installed-package and portable Windows CI checks in parallel.
 
 - Run the Windows compiler and the native capability checks on separate CI runners.
+
+- Reduce file hashing overhead when preparing and verifying the portable Windows bundle.
 
 - Run the pull request title check on GitHub's lightweight Ubuntu runner.
 
@@ -1247,6 +1251,8 @@
 - Try the next browser language preference when a website edition is unavailable in the requested script. [#19645](https://github.com/morluto/rea/pull/19645). Thanks @Zarl-prog.
 
 - Return focus to the language picker after keyboard dismissal of the website language suggestion. [#20697](https://github.com/morluto/rea/pull/20697). Thanks @Zarl-prog.
+
+- Preserve inline words and explicit line breaks when indexing website guide headings. [#20872](https://github.com/morluto/rea/pull/20872). Thanks @ShuaixinHuang.
 
 - Save the parent Evidence when a source-location page exceeds its CLI byte limit so the page can be retried from the bundle. [#20764](https://github.com/morluto/rea/issues/20764). Thanks @2SinceJuly.
 
