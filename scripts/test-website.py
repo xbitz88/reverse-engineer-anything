@@ -305,6 +305,19 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
                 self.assertEqual(reports[url]["sources"], sorted([html, markdown] if index == 0 else [html]))
                 self.assertIn("Invalid URL", reports[url]["reason"])
 
+    def test_international_paths_are_encoded_only_for_transport(self):
+        for query, encoded in (("?q=café&v=1", "?q=caf%C3%A9&v=1"), ("?", "?")):
+            with self.subTest(query=query):
+                value = f"https://example.org/指南/a%20b{query}#章节"
+                with patch.object(AUDIT, "urlopen") as probe:
+                    reply = probe.return_value.__enter__.return_value
+                    reply.status = 200
+                    reply.url = "https://example.org/final"
+                    reports = AUDIT.audit_links({value: {AUDIT.AuthoredReference("guide.md", value)}})
+                self.assertEqual(probe.call_args.args[0].selector, f"/%E6%8C%87%E5%8D%97/a%20b{encoded}")
+                self.assertEqual(reports[0]["url"], value)
+                self.assertEqual(reports[0]["status"], "ok")
+
     def test_network_paths_use_the_published_site_scheme(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1015,6 +1028,23 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 "index.html: missing local target: https://rea.tools/app.js/?v=2",
             ])
 
+    def test_text_fragments_keep_element_and_file_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<a href="guide.html#:~:text=hello">Text</a>'
+                '<a href="guide.html#intro:~:text=hello">Intro</a>'
+                '<a href="guide.html#gone:~:text=hello">Gone</a>'
+                '<a href="guide.html#literal%3A~%3Atext=hello">Literal</a>'
+                '<a href="missing.html#:~:text=hello">Missing</a>'
+            )
+            (site / "guide.html").write_text('<p id="intro">hello</p><p id="literal:~:text=hello">Literal</p>')
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([e for e in errors if "missing HTML fragment" in e or "missing local target" in e], [
+                "index.html: missing HTML fragment: guide.html#gone:~:text=hello",
+                "index.html: missing local target: missing.html#:~:text=hello",
+            ])
+
     def test_site_resolution_is_shared_per_run_without_dropping_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory).resolve()
@@ -1248,6 +1278,24 @@ class WebsiteTranslationChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "leaves the website"):
                 website_i18n.rewrite_edition_tags(root, page, '<a href="../outside">Bad</a>', {"code": "fr"})
 
+    def test_attribute_catalog_is_reproducible_across_hash_seeds(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as directory:
+            page = Path(directory) / "website/public/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<img title="Details" alt="Preview" aria-label="Label" aria-description="Summary">')
+            program = (
+                "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                "from website_i18n import source_catalog; print(source_catalog(Path.cwd()))"
+            )
+            outputs = [
+                subprocess.check_output([sys.executable, "-c", program, str(ROOT / "scripts")],
+                                        cwd=directory, env={**os.environ, "PYTHONHASHSEED": seed}, timeout=15)
+                for seed in ("1", "2", "3")
+            ]
+            self.assertEqual(len(set(outputs)), 1)
+
     def test_attribute_context_tracks_shared_header_boundaries(self):
         source = ('<img alt="Before"><!-- website:header:start -->'
                   '<img alt="Inside" title="Label"><!-- website:header:end --><img alt="After">')
@@ -1285,6 +1333,27 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 with self.subTest(prefix=prefix):
                     base = "https://example.com" + prefix
                     self.assertEqual(urljoin(base + encoded, picker.attrs["href"]), base + "zh-CN/" + encoded)
+
+    def test_language_blocks_only_replace_real_head_comments(self):
+        start, end = "<!-- website:languages:start -->", "<!-- website:languages:end -->"
+        example = f'<script>const sample = "{start}keep{end}";</script>'
+        picker = '<details class="language-picker"></details>'
+        source = f"<head>{example}{start}old{end}</head><body>{picker}</body>"
+        with patch.object(website_i18n, "language_markup", return_value=(picker, "alternate")):
+            result = website_i18n.replace_language_markup(source, Path("."), "index.html", "en", {"en"})
+            self.assertIn(example, result)
+            self.assertIn(start + "\nalternate\n" + end, result)
+            self.assertEqual(result.count("alternate"), 1)
+            recovered = start.replace("-->", "--!>")
+            declaration = "<!website:languages:start>"
+            for opener, prefix in ((recovered, ""), (start, declaration)):
+                with self.subTest(opener=opener, prefix=prefix):
+                    input_html = source.replace(start + "old", prefix + opener + "old")
+                    result = website_i18n.replace_language_markup(input_html, Path("."), "index.html", "en", {"en"})
+                    self.assertIn(prefix + opener + "\nalternate\n" + end, result)
+                    self.assertIn(example, result)
+            with self.assertRaisesRegex(ValueError, "index.html"):
+                website_i18n.replace_language_markup(source.replace("old" + end, ""), Path("."), "index.html", "en", {"en"})
 
     def test_language_offer_labels_decorate_only_complete_editions(self):
         site = ROOT / "website/public"
@@ -1379,6 +1448,19 @@ class WebsiteTranslationChecks(unittest.TestCase):
             WEBSITE.sync_pages(root)
             extract_catalogs(root)
             yield root
+
+    def test_source_catalog_extracts_text_and_attributes_from_one_document(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            page = root / "website/public/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<p>Read this</p>\n<img alt="Overview">')
+            with patch.object(website_i18n, "Document", wraps=Document) as parse:
+                catalog = website_i18n.source_catalog(root)
+            self.assertEqual(parse.call_count, 1)
+            for label, line in (("Read this", "1"), ("Overview", "2")):
+                entry = catalog.find(label, msgctxt="page:index.html")
+                self.assertEqual(entry.occurrences, [("website/public/index.html", line)])
 
     def test_catalog_missing_order_and_duplicate_message_keys(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1555,6 +1637,42 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 result = (site / "ar/faq/index.html").read_text()
                 self.assertIn(f'<aside class="container translation-notice" {attributes}>', result)
 
+    def test_localized_route_collision_preserves_previous_site(self):
+        for route in ("fr/index.html", "assets/localized/fr/figures/guide.svg"):
+            with self.subTest(route=route), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                public = root / "website/public"
+                figures = public / "assets/figures"
+                figures.mkdir(parents=True)
+                (public / "index.html").write_text("<main>Home</main>")
+                (figures / "guide.svg").write_text("<svg><text>Guide</text></svg>")
+                authored = public / route
+                authored.parent.mkdir(parents=True, exist_ok=True)
+                original = (
+                    '<head><meta name="robots" content="noindex"></head><main>Reserved</main>'
+                    if authored.suffix == ".html"
+                    else "<svg><text>Reserved</text></svg>"
+                )
+                authored.write_text(original)
+                reading = website_i18n.reading_pages(public)
+                self.assertIn(public / "index.html", reading)
+                self.assertNotIn(authored, reading)
+                destination = root / "website/_site"
+                destination.mkdir()
+                (destination / "index.html").write_text("Previous")
+                with (
+                    patch.object(website_i18n, "extract_catalogs", return_value=[]),
+                    patch.object(website_i18n, "languages", return_value=[{"code": "en"}, {"code": "fr"}]),
+                    patch.object(website_i18n, "checked_catalog", return_value=({}, [])),
+                    patch.object(website_i18n, "replace_language_markup", return_value="Home"),
+                    patch.object(website_i18n, "render_fallback", return_value="Fallback"),
+                    self.assertRaises(ValueError) as failure,
+                ):
+                    build_translations(root, destination)
+                self.assertIn(f"website/public/{route}", str(failure.exception))
+                self.assertEqual((destination / "index.html").read_text(), "Previous")
+                self.assertEqual(authored.read_text(), original)
+
     def test_failed_publish_rename_restores_previous_preview(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1647,6 +1765,20 @@ class WebsiteTranslationChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing languages.json"):
                 build_translations(root, site)
             self.assertEqual((site / "zh-CN/index.html").read_bytes(), before)
+
+    def test_spaced_runtime_calls_are_extracted_and_validated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "website/public/assets/buttons.js"
+            script.parent.mkdir(parents=True)
+            script.write_text('t ("Pause");\nt\n  ("Resume");\nreset ("Other");')
+            labels = read_runtime(root)
+            self.assertIn("Pause", labels)
+            self.assertIn("Resume", labels)
+            self.assertNotIn("Other", labels)
+            script.write_text('t  ("Pause " + label)')
+            with self.assertRaisesRegex(ValueError, "one literal message"):
+                read_runtime(root)
 
     def test_runtime_labels_require_a_complete_literal_argument(self):
         with tempfile.TemporaryDirectory() as directory:

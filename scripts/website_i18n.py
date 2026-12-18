@@ -97,6 +97,10 @@ def localized_path(relative, code):
     return Path(relative) if code == "en" else Path(code) / relative
 
 
+def localized_figure_path(relative, code):
+    return Path("assets/localized") / code / relative.relative_to("assets")
+
+
 def language_markup(root, relative, code="en", available=None, suggestions=None):
     """Render a keyboard-accessible same-page selector and reciprocal hreflang links.
 
@@ -330,7 +334,9 @@ def document_attribute_units(document, path):
             name, property_key = head_meta_keys(node.attrs)
             if name in {"description", "twitter:image:alt"} or property_key == "og:image:alt":
                 names.add("content")
-        for name in names:
+        for name in node.attrs:
+            if name not in names:
+                continue
             text = node.attrs.get(name)
             if text and translatable(text):
                 in_header = 0 <= header_start < node.start and (header_end < 0 or node.start < header_end)
@@ -351,8 +357,9 @@ def runtime_units(root):
         if path.name == "i18n.js":
             continue
         source = path.read_text(encoding="utf-8")
-        calls = list(re.finditer(r'\bt\(\s*("(?:[^"\\]|\\.)*")(?=\s*[,)])', source))
-        if len(calls) != len(re.findall(r"\bt\(", source)):
+        call_start = r"\bt\s*\("
+        calls = list(re.finditer(call_start + r'\s*("(?:[^"\\]|\\.)*")(?=\s*[,)])', source))
+        if len(calls) != len(re.findall(call_start, source)):
             raise ValueError(f'{path.name}: use t("one literal message", namedValues)')
         script = path.relative_to(site).as_posix()
         for call in calls:
@@ -405,10 +412,10 @@ def source_catalog(root):
 
     for path in reading_pages(site):
         relative = path.relative_to(site).as_posix()
-        source = path.read_text(encoding="utf-8")
-        for context, text, slots, _, _, line in prose_units(source, relative):
+        document = Document(path.read_text(encoding="utf-8"))
+        for context, text, slots, _, _, line in document_prose_units(document, relative):
             add(context, text, slots, "website/public/" + relative, line)
-        for context, text, slots, node, _ in attribute_units(source, relative):
+        for context, text, slots, node, _ in document_attribute_units(document, relative):
             add(context, text, slots, "website/public/" + relative, node.line)
     for _, text, reference, line in runtime_units(root):
         add("runtime", text, {}, reference, line)
@@ -563,25 +570,46 @@ def relative_reference(reference, source_path, output_path, site, available, cod
     if lookup.as_posix() in available and code != "en":
         relative = Path(code) / relative
     if relative.as_posix() in figures and code != "en":
-        relative = Path("assets/localized") / code / relative.relative_to("assets")
+        relative = localized_figure_path(relative, code)
     destination = os.path.relpath(site / relative, output_path.parent).replace(os.sep, "/")
     if parsed.path.endswith("/") and not destination.endswith("/"):
         destination += "/"
     return urlunsplit(("", "", quote(destination, safe="/"), parsed.query, parsed.fragment))
 
 
+class LanguageDocument(Document):
+    def __init__(self, source):
+        self.markers = []
+        super().__init__(source)
+
+    def handle_comment(self, data):
+        start = self.position()
+        if self.stack[-1].tag != "head" or not self.source.startswith("<!--", start):
+            return
+        marker = data.strip()
+        if marker == "website:languages:start":
+            data_end = start + len("<!--") + len(data)
+            end = self.source.index(">", data_end) + 1
+            self.markers.append((marker, end))
+        elif marker == "website:languages:end":
+            self.markers.append((marker, start))
+
+
 def replace_language_markup(source, root, relative, code, available, suggestions=None, *, head_content=""):
     """Derive selectors and alternates from the same page-level completeness decision."""
     selector, alternates = language_markup(root, relative, code, available, suggestions)
-    document = Document(source)
+    document = LanguageDocument(source)
     picker = next(node for node in document.nodes if node.tag == "details" and node.attrs.get("class") == "language-picker")
     edits = [(picker.start, picker.end, selector)]
     if head_content:
         head = next(node for node in document.nodes if node.tag == "head")
         edits.append((head.end_start, head.end_start, head_content))
-    source = apply_edits(source, edits)
-    pattern = r"(<!-- website:languages:start -->).*?(<!-- website:languages:end -->)"
-    return re.sub(pattern, lambda match: match[1] + "\n" + alternates + "\n" + match[2], source, flags=re.DOTALL)
+    if document.markers:
+        if [kind for kind, _ in document.markers] != ["website:languages:start", "website:languages:end"]:
+            raise ValueError(f"{relative}: expected one ordered pair of language markers in the head")
+        (_, start), (_, end) = document.markers
+        edits.append((start, end, "\n" + alternates + "\n"))
+    return apply_edits(source, edits)
 
 
 def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, available=(), figures=()):
@@ -714,7 +742,16 @@ def build_translations(root, destination, finalize=None):
     template = extract_catalogs(root, check=True)
     inventory = languages(root)
     pages = reading_pages(site)
-    catalogs = {language["code"]: checked_catalog(root, language, template)[0] for language in inventory[1:]}
+    editions = inventory[1:]
+    figure_paths = sorted((site / "assets/figures").glob("*.svg")) if editions else []
+    for language in editions:
+        code = language["code"]
+        routes = [localized_path(path.relative_to(site), code) for path in pages]
+        routes.extend(localized_figure_path(path.relative_to(site), code) for path in figure_paths)
+        for route in routes:
+            if (site / route).exists():
+                raise ValueError(f"Translation would overwrite website/public/{route.as_posix()}")
+    catalogs = {language["code"]: checked_catalog(root, language, template)[0] for language in editions}
     units = list(runtime_units(root))
     runtime_labels = {path: read_runtime(root, path, units=units) for path in pages}
     required = {
@@ -735,12 +772,11 @@ def build_translations(root, destination, finalize=None):
             output = staging / relative
             output.write_text(replace_language_markup(path.read_text(encoding="utf-8"), root, relative, "en", page_languages[relative], suggestions), encoding="utf-8")
         figure_sources = {}
-        if inventory[1:]:
-            for path in sorted((site / "assets/figures").glob("*.svg")):
-                source = path.read_text(encoding="utf-8")
-                spans = [(key, node.open_end, node.end_start) for key, node in figure_units(source, path.name)]
-                figure_sources[path] = source, spans
-        for language in inventory[1:]:
+        for path in figure_paths:
+            source = path.read_text(encoding="utf-8")
+            spans = [(key, node.open_end, node.end_start) for key, node in figure_units(source, path.name)]
+            figure_sources[path] = source, spans
+        for language in editions:
             messages = catalogs[language["code"]]
             available = {relative for relative, codes in page_languages.items() if language["code"] in codes}
             figures = set()
@@ -751,7 +787,7 @@ def build_translations(root, destination, finalize=None):
                     if key in messages
                 ]
                 translated = apply_edits(source, edits)
-                output = staging / "assets/localized" / language["code"] / path.relative_to(site / "assets")
+                output = staging / localized_figure_path(path.relative_to(site), language["code"])
                 output.parent.mkdir(parents=True, exist_ok=True)
                 output.write_text(translated, encoding="utf-8")
                 figures.add(path.relative_to(site).as_posix())
