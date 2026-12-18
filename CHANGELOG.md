@@ -138,9 +138,13 @@
 
 - Report short standalone and embedded Godot PCK headers as truncated with the available and required byte counts. [#21133](https://github.com/morluto/rea/pull/21133). Thanks @2SinceJuly.
 
+- Report PE files cut inside the declared optional header as truncated, with the available and required bytes. [#21165](https://github.com/morluto/rea/pull/21165). Thanks @XiaoBinGan.
+
 - Recognize Lua bytecode cut after its signature and report the missing version byte with its available and required byte counts. [#21107](https://github.com/morluto/rea/pull/21107). Thanks @XiaoBinGan.
 
 - Report Nintendo DS cartridge headers cut before 512 bytes as truncated once the format is recognized. [#21132](https://github.com/morluto/rea/pull/21132). Thanks @XiaoBinGan.
+
+- Recognize PS-X EXE files cut after the eight-byte signature and report the available and required header bytes. [#21166](https://github.com/morluto/rea/pull/21166). Thanks @XiaoBinGan.
 
 - Report exact changes in one-line pseudocode and assembly comparisons even when a busy system delays processing.
 
@@ -159,6 +163,8 @@
 - Avoid allocating escaped JSON text beyond the remaining byte budget when measuring long strings in reports and Evidence.
 
 - Report the location and byte counts for truncated Android OTA payload headers and manifests. [#21157](https://github.com/morluto/rea/pull/21157). Thanks @2SinceJuly.
+
+- Report the location and byte counts when Android boot images end inside a header, component region, or vendor ramdisk table. [#21167](https://github.com/morluto/rea/pull/21167). Thanks @2SinceJuly.
 
 - Reuse the MCP tool-list budget check when the same oversized catalog would be measured again. [#20975](https://github.com/morluto/rea/pull/20975). Thanks @XiaoBinGan.
 
@@ -190,6 +196,8 @@
 
 - Show how to install a compatible process-table utility when MCP doctor cannot start on Linux.
 
+- Recognize binary plists cut after the `bplist` magic and report their available and required header bytes during inspection. [#21155](https://github.com/morluto/rea/pull/21155). Thanks @XiaoBinGan.
+
 - Keep published pages in the sitemap when a template contains draft metadata, and share the active head indexing policy with verification. [#21073](https://github.com/morluto/rea/pull/21073). Thanks @ShuaixinHuang.
 
 - Report OpenJDK 8 native thread creation failures as retryable capacity errors. [#20885](https://github.com/morluto/rea/pull/20885). Thanks @mvanhorn.
@@ -205,6 +213,8 @@
 - Verify website links with surrounding URL whitespace while preserving the authored links in diagnostics. [#21142](https://github.com/morluto/rea/pull/21142). Thanks @XiaoBinGan.
 
 - Point unsupported OpusHead version errors to the version byte after the Ogg page header and segment table.
+
+- Report Ogg files cut before a compatible Opus header as truncated using the measured file extent. [#21168](https://github.com/morluto/rea/pull/21168). Thanks @XiaoBinGan.
 
 - Publish translated website pages when authored HTML uses valid unquoted attributes. [#21061](https://github.com/morluto/rea/pull/21061). Thanks @XiaoBinGan.
 

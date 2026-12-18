@@ -3,7 +3,7 @@ import { LABVIEW_RSRC_MAGIC } from "./labview/labviewArtifact.js";
 import type { ArtifactFormatId } from "./artifactGraph.js";
 import { hasAndroidBootImageMagic } from "./androidBootImageFormat.js";
 import { hasAndroidDtboMagic } from "./firmware/androidDtboFormat.js";
-import { hasBinaryPlistSignature } from "./apple/appleArchiveFormat.js";
+import { hasBinaryPlistHeaderPrefix } from "./apple/appleArchiveFormat.js";
 import { hasImage4Prefix } from "./apple/image4.js";
 import { hasApplePefMagic } from "./apple/pef.js";
 import {
@@ -219,7 +219,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
   when("glb", hasGlbHeader),
   when("ktx", hasKtx1Identifier),
   when("ktx2", hasKtx2Identifier),
-  when("ogg-opus", hasOggOpusHeader),
+  ({ prefix, fileSize }) =>
+    hasOggOpusHeader(prefix, fileSize)
+      ? { state: "recognized", format: "ogg-opus" }
+      : undefined,
   when("riff-xma2", hasRiffXma2Header),
   when("bink2", hasBink2Header),
   when("vulkan-pipeline-cache", hasVulkanPipelineCacheHeader),
@@ -347,7 +350,7 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     return { state: "recognized", format: "devicetree" };
   },
   when("labview-rsrc", hasLabviewRsrcHeader),
-  when("plist", hasBinaryPlistSignature),
+  when("plist", hasBinaryPlistHeaderPrefix),
   ({ prefix, fileSize }) =>
     megaDriveLayout(prefix, fileSize) === "plain"
       ? { state: "recognized", format: "mega-drive-rom" }
