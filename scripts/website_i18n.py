@@ -16,7 +16,7 @@ from urllib.parse import quote, unquote, urlunsplit
 import polib
 
 from website import ElementContext, HTML_RAW_TEXT, HTML_TEXT_WITH_ENTITIES
-from website_references import local_reference, reference_attributes
+from website_references import local_reference, reference_attributes, srcset_candidates, srcset_references
 
 
 TEXT_ELEMENTS = frozenset((*HTML_RAW_TEXT, *HTML_TEXT_WITH_ENTITIES))
@@ -161,6 +161,7 @@ class Document(HTMLParser):
         self.root.end = self.root.end_start = len(source)
         self.stack, self.nodes = [self.root], []
         self.elements = ElementContext()
+        self.element_nodes, self.dom_stack = [], [self.root]
         self.feed(source)
         self.close()
         if len(self.stack) != 1:
@@ -175,10 +176,18 @@ class Document(HTMLParser):
 
     def _start_tag(self, tag, attrs, *, self_closing):
         namespace = self.elements.start(tag, attrs, self_closing)
+        tracked = (
+            (namespace != "html" and not self_closing)
+            or (namespace == "html" and tag != "template" and tag not in ElementContext.HTML_VOID_ELEMENTS)
+        )
+        remaining = len(self.elements.elements) - int(tracked)
+        while len(self.element_nodes) > remaining:
+            closed = self.element_nodes.pop()
+            del self.dom_stack[self.dom_stack.index(closed):]
         start = self.position()
         raw = self.get_starttag_text()
         node = Node(tag, attrs, start, start + len(raw), self.getpos()[0],
-                    parent=self.stack[-1], namespace=namespace)
+                    parent=self.dom_stack[-1], namespace=namespace)
         if self.track_attribute_spans and attrs:
             node.attribute_spans = {}
             cursor = tagfind_tolerant.match(raw, 1).end()
@@ -201,6 +210,10 @@ class Document(HTMLParser):
         self.nodes.append(node)
         if namespace != "html" or tag not in ElementContext.HTML_VOID_ELEMENTS:
             self.stack.append(node)
+            if namespace == "html" or not self_closing:
+                self.dom_stack.append(node)
+        if tracked:
+            self.element_nodes.append(node)
         return namespace
 
     def handle_startendtag(self, tag, attrs):
@@ -218,9 +231,13 @@ class Document(HTMLParser):
         node = self.stack.pop()
         node.end_start = self.position()
         node.end = self.source.index(">", node.end_start) + 1
+        if self.element_nodes and self.element_nodes[-1] is node:
+            self.element_nodes.pop()
+        if self.dom_stack[-1] is node:
+            self.dom_stack.pop()
 
     def handle_data(self, data):
-        self.stack[-1].children.append((self.position(), self.position() + len(data)))
+        self.dom_stack[-1].children.append((self.position(), self.position() + len(data)))
 
     def handle_entityref(self, name):
         self.record_reference(len(name) + 1)
@@ -233,7 +250,7 @@ class Document(HTMLParser):
         end = start + length
         if self.source.startswith(";", end):
             end += 1
-        self.stack[-1].children.append((start, end))
+        self.dom_stack[-1].children.append((start, end))
 
 
 def translation_disabled(node):
@@ -708,6 +725,18 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
                     reference, source_path, output_path, site, available, code, figures, resolved_site=resolved_site,
                 )
             replacements.append(attribute_edit(node, attribute, value))
+        srcset = node.attrs.get("srcset")
+        if srcset:
+            edits = []
+            for reference, start, end in srcset_candidates(node.tag, srcset):
+                value = relative_reference(
+                    reference, source_path, output_path, site,
+                    available, code, figures, resolved_site=resolved_site,
+                )
+                if value != reference:
+                    edits.append((start, end, value))
+            if edits:
+                replacements.append(attribute_edit(node, "srcset", apply_edits(srcset, edits)))
     return apply_edits(source, replacements)
 
 
@@ -768,8 +797,10 @@ def page_requirements(root, path, template, *, runtime_labels=None, units=None):
     for node in document.nodes:
         if node.in_template:
             continue
-        for attribute in reference_attributes(node.tag):
-            reference = local_reference(node.attrs.get(attribute) or "")
+        references = [node.attrs.get(attribute) or "" for attribute in reference_attributes(node.tag)]
+        references.extend(srcset_references(node.tag, node.attrs.get("srcset")))
+        for value in references:
+            reference = local_reference(value)
             if reference is not None:
                 target = (path.parent / unquote(reference.path)).resolve()
                 if target.parent == figure_root:

@@ -16,6 +16,8 @@
 
 - Identify truncated gzip payloads when inspecting macOS installer packages. [#21248](https://github.com/morluto/rea/pull/21248). Thanks @XiaoBinGan.
 
+- Resolve responsive image sources and their figure translations on localized website pages. [#21281](https://github.com/morluto/rea/pull/21281). Thanks @XiaoBinGan.
+
 - Include scheduled CI runs in timing reports when busy PR and push traffic fills the recent run listing.
 
 - Reuse verified scheduled qualification receipts from later artifact pages. [#21150](https://github.com/morluto/rea/pull/21150). Thanks @XiaoBinGan.
@@ -27,6 +29,8 @@
 - Keep macOS-gated tests in CI selection when their platform lists use read-only array aliases. [#21140](https://github.com/morluto/rea/pull/21140). Thanks @XiaoBinGan.
 
 - Verify portable Windows file digests concurrently to reduce package verification time on local drives and UNC shares.
+
+- Check shared sibling attributes once when ranking suggestions for desktop task drafts. [#21272](https://github.com/morluto/rea/pull/21272). Thanks @XiaoBinGan.
 
 ### Features
 
@@ -125,6 +129,8 @@
 ### Changes
 
 - Use the official Node distribution for the final CI gate and fall back to setup-node when downloads fail.
+
+- Release stalled HTTP fetches early enough for checkout to retry in change classification and the final CI gate.
 
 - Copy regular files directly when preparing the repository skill snapshot for package verification.
 
@@ -251,6 +257,8 @@
 - Keep hidden and template-contained breadcrumb trails out of published search metadata. [#21079](https://github.com/morluto/rea/pull/21079). Thanks @ShuaixinHuang.
 
 - Preserve literal placeholder text inside code examples in website translations. [#20917](https://github.com/morluto/rea/pull/20917). Thanks @ShuaixinHuang.
+
+- Translate live website text and labels after HTML exits SVG or MathML content.
 
 - Preserve pipes in evidence tables in published Markdown and copied website sections. [#21204](https://github.com/morluto/rea/pull/21204). Thanks @2SinceJuly.
 
@@ -440,6 +448,8 @@
 - Preserve whether the REA server is enabled in Pi when setup refreshes its configuration. Doctor explains how to enable a disabled server in Pi. [#19692](https://github.com/morluto/rea/issues/19692).
 
 - Speed up octal metadata parsing for tar archives and Debian package members while preserving exact values.
+
+- Report a tar file cut after the magic in its first header as truncated.
 
 - Report when a GBA entry branch points before the start of the ROM.
 

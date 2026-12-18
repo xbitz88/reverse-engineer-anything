@@ -219,6 +219,51 @@ class WebsiteSrcsetChecks(unittest.TestCase):
             "website/guide.md: missing repository target: missing.png",
         ])
 
+    def test_localized_editions_rewrite_srcset_candidates(self):
+        root = Path("project")
+        page = root / "website/public/guides/demo/index.html"
+        source = (
+            '<img src="../../assets/diagram.svg" '
+            'srcset="../../assets/diagram.svg?v=2#start 1x, ../../assets/figures/flow.svg 2x, '
+            'https://example.org/remote.png 3x, data:image/png;base64,AAAA 4x">'
+            '<picture><source srcset="../../assets/diagram.svg 480w, ../../assets/wide.png 960w"></picture>'
+            '<template><img srcset="../../assets/inert.png 1x"></template>'
+        )
+        output = I18N.rewrite_edition_tags(
+            root, page, source, {"code": "fr", "dir": "ltr"},
+            figures={"assets/figures/flow.svg"},
+        )
+        self.assertIn(
+            'srcset="../../../assets/diagram.svg?v=2#start 1x, '
+            '../../../assets/localized/fr/figures/flow.svg 2x, '
+            'https://example.org/remote.png 3x, data:image/png;base64,AAAA 4x"',
+            output,
+        )
+        self.assertIn(
+            'srcset="../../../assets/diagram.svg 480w, ../../../assets/wide.png 960w"',
+            output,
+        )
+        self.assertIn('<template><img srcset="../../assets/inert.png 1x"></template>', output)
+
+    def test_srcset_only_figures_require_translations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            page = root / "website/public/guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text(
+                '<picture><source srcset="../../assets/figures/wide.svg 960w">'
+                '<img srcset="../../assets/figures/default.svg 1x"></picture>'
+                '<template><img srcset="../../assets/figures/inert.svg 1x"></template>',
+                encoding="utf-8",
+            )
+            names = ("wide.svg", "default.svg", "inert.svg")
+            template = [SimpleNamespace(msgctxt=f"figure:{name}", msgid="Caption") for name in names]
+            required = I18N.required_messages(root, page, template, runtime_labels=[])
+            self.assertEqual(
+                {key for key in required if key[0].startswith("figure:")},
+                {("figure:wide.svg", "Caption"), ("figure:default.svg", "Caption")},
+            )
+
 
 class WebsiteObjectReferenceChecks(unittest.TestCase):
     def test_object_data_targets_are_local_references(self):
@@ -651,6 +696,68 @@ class WebsiteValuelessReferenceChecks(unittest.TestCase):
                 self.assertIn('<link rel="canonical" href="https://rea.tools/fr/">', output)
                 self.assertIn('<meta property="og:url" content="https://rea.tools/fr/">', output)
                 self.assertIn('<a href="">Current page</a>', output)
+
+
+class WebsiteTranslationNamespaceChecks(unittest.TestCase):
+    def test_html_breakout_from_foreign_content_keeps_live_text_translatable(self):
+        for namespace, content in (
+            ("svg", '<svg><p>Live text</p><img alt="Live label"></svg>'),
+            ("math", '<math><p>Live text</p><img alt="Live label"></math>'),
+        ):
+            source = f"<main>{content}</main>"
+            messages = {("page:guide", "Live text"): "Texte en direct"}
+            with self.subTest(namespace=namespace):
+                self.assertEqual(
+                    [(context, text) for context, text, *_ in I18N.prose_units(source, "guide")],
+                    [("page:guide", "Live text")],
+                )
+                self.assertEqual(
+                    [text for _, text, *_ in I18N.attribute_units(source, "guide")],
+                    ["Live label"],
+                )
+                self.assertEqual(
+                    I18N.render_prose(source, "guide", messages),
+                    f"<main>{content.replace('Live text', 'Texte en direct')}</main>",
+                )
+                self.assertEqual(
+                    I18N.render_attributes(
+                        source, "guide", {("page:guide", "Live label"): "Étiquette visible"},
+                    ),
+                    f"<main>{content.replace('Live label', 'Étiquette visible')}</main>",
+                )
+
+    def test_text_and_entities_follow_the_active_parent_after_breakout(self):
+        for content, expected in (
+            ('<svg><img alt="Diagram">Live &amp; caption</svg>', ["Live", "caption"]),
+            ('<math><p>First paragraph</p>Live &amp; caption</math>', ["First paragraph", "Live", "caption"]),
+        ):
+            source = f"<main>{content}</main>"
+            messages = {("page:guide", text): text for text in expected}
+            messages.update({("page:guide", "Live"): "Texte", ("page:guide", "caption"): "visible"})
+            with self.subTest(content=content):
+                document = I18N.Document(source)
+                main = next(node for node in document.nodes if node.tag == "main")
+                reference = source.index("&amp;")
+                self.assertIn((reference, reference + len("&amp;")), main.children)
+                self.assertEqual(
+                    [text for _, text, *_ in I18N.prose_units(source, "guide")],
+                    expected,
+                )
+                self.assertEqual(
+                    I18N.render_prose(source, "guide", messages),
+                    source.replace("Live &amp; caption", "Texte &amp; visible"),
+                )
+
+    def test_protected_foreign_content_stays_excluded_after_html_breakout(self):
+        source = (
+            '<main><svg><p>Live text</p><svg><text>Diagram label</text>'
+            '<title>Icon title</title><foreignObject><p>Foreign HTML</p></foreignObject>'
+            '</svg><p>After nested SVG</p></svg></main>'
+        )
+        self.assertEqual(
+            [text for _, text, *_ in I18N.prose_units(source, "guide")],
+            ["Live text", "After nested SVG"],
+        )
 
 
 if __name__ == "__main__":
