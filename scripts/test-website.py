@@ -228,6 +228,23 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
                 with self.subTest(url=url):
                     self.assertEqual(audit_fixture_url(url)["status"], expected)
 
+    def test_audit_closes_http_error_responses(self):
+        url = "https://example.org/guide"
+        for code, expected in ((404, "broken"), (429, "unknown")):
+            with self.subTest(code=code):
+                body = io.BytesIO(b"unavailable")
+                error = HTTPError(url, code, "Unavailable", {}, body)
+                with patch.object(AUDIT, "urlopen", side_effect=error):
+                    report = AUDIT.probe_url(url)
+                self.assertEqual(report["status"], expected)
+                self.assertTrue(body.closed)
+        error = HTTPError(url, 410, "Gone", {}, None)
+        with patch.object(AUDIT, "urlopen", side_effect=error), patch.object(error, "close", side_effect=OSError("I/O")):
+            report = AUDIT.probe_url(url)
+        self.assertEqual(report["status"], "broken")
+        self.assertIn("410", report["reason"])
+        self.assertIn("cannot close response: I/O", report["reason"])
+
     def test_protocol_failures_leave_other_audit_results_available(self):
         from http.client import BadStatusLine, LineTooLong
 
@@ -407,6 +424,21 @@ class WebsiteSearchChecks(unittest.TestCase):
             {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://rea.tools/"},
             {"@type": "ListItem", "position": 2, "name": "Start here"},
         ])
+
+    def test_redirect_collision_preserves_authored_rules_and_skips_aliases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            for route in ("showcase", "guides/rl-environments"):
+                page = site / route / "index.html"
+                page.parent.mkdir(parents=True)
+                page.write_text("<html><head></head></html>")
+            rules = site / "_redirects"
+            rules.write_text("/old /new 301\n")
+            with self.assertRaisesRegex(FileExistsError, "_redirects"):
+                PREPARE.prepare_redirects(site)
+            self.assertEqual(rules.read_text(), "/old /new 301\n")
+            self.assertFalse((site / "showcases").exists())
+            self.assertFalse((site / "environments").exists())
 
     def test_mixed_case_sharing_fields_reach_search_and_redirect_pages(self):
         from bs4 import BeautifulSoup
@@ -782,6 +814,10 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             self.assertEqual(VERIFY.check_publisher(root), [])
             other.write_text('jobs: {ship: {steps: [{"uses": "actions/deploy-pages@v4"}]}}')
             self.assertIn("examples.yaml", VERIFY.check_publisher(root)[0])
+            other.write_text("jobs: {ship: {steps: [{uses: Actions/Deploy-Pages@v4}]}}")
+            self.assertIn("examples.yaml", VERIFY.check_publisher(root)[0])
+            other.write_text("jobs: {ship: {steps: [{uses: Actions/Deploy-Pages-preview@v4}]}}")
+            self.assertEqual(VERIFY.check_publisher(root), [])
             other.write_text("jobs: [")
             self.assertIn("examples.yaml", VERIFY.check_publisher(root)[0])
 
@@ -904,6 +940,38 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                              "missing local target: missing.png", "robots.txt: authored crawl rules are missing"):
                 self.assertTrue(any(expected in error for error in errors), errors)
 
+    def test_blank_frame_sources_do_not_resolve_to_the_containing_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<iframe src=""></iframe><iframe src="  "></iframe><frame src>'
+                '<iframe srcdoc="Inline"></iframe><iframe src="missing.html"></iframe>'
+            )
+            _, references, _, errors = VERIFY.check_site(site)
+            self.assertEqual(references, 1)
+            self.assertEqual(errors.count("index.html: empty src on <iframe>"), 2)
+            self.assertIn("index.html: empty src on <frame>", errors)
+            self.assertIn("index.html: missing local target: missing.html", errors)
+
+    def test_blank_asset_sources_are_not_current_page_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<img src=""><script src="  "></script><video><source src></video>'
+                '<input type="Image" src=""><input type="text">'
+                '<input type="image" src="button.png"><img src="&nbsp;">'
+                '<script>let value = 1</script><a href="">Reload</a><img src="missing.png">'
+            )
+            (site / "button.png").touch()
+            (site / "\u00a0").touch()
+            _, references, _, errors = VERIFY.check_site(site)
+            self.assertEqual(references, 4)
+            self.assertCountEqual([error for error in errors if "empty src" in error], [
+                "index.html: empty src on <img>", "index.html: empty src on <script>",
+                "index.html: empty src on <source>", "index.html: empty src on <input>",
+            ])
+            self.assertIn("index.html: missing local target: missing.png", errors)
+
     def test_invalid_paths_do_not_hide_other_missing_links(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -997,10 +1065,24 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             target.write_text("# A\n# B\n")
             with patch.object(VERIFY, "markdown_ids", wraps=VERIFY.markdown_ids) as parse:
                 self.assertEqual(VERIFY.check_repository_links(root), [])
-                parse.assert_called_once_with(target.resolve())
+                parse.assert_called_once_with(target.read_text())
             target.write_text("# A\n")
             error, = VERIFY.check_repository_links(root)
             self.assertIn("missing Markdown fragment: ../doc.md#b", error)
+
+    def test_unreadable_markdown_keeps_independent_link_errors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website"
+            site.mkdir()
+            (site / "broken.md").write_bytes(b"\xff")
+            (root / "manual.md").write_bytes(b"\xff")
+            (site / "index.md").write_text("[A](broken.md#a) [B](/manual.md#b) [C](/manual.md#c) [D](gone)")
+            errors = VERIFY.check_repository_links(root)
+            self.assertCountEqual([error.split(":")[0] for error in errors if "cannot read file" in error],
+                                  ["website/broken.md", "manual.md"])
+            self.assertIn("website/index.md: missing repository target: gone", errors)
+            self.assertEqual(len(errors), 3)
 
     def test_markdown_discovery_and_fragments_accept_mixed_case_file_extensions(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1051,6 +1133,17 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 "website/guide.md: missing Markdown fragment: /docs/start%20here.md#gone",
                 "website/guide.md: missing repository target: /../outside.md",
             ])
+
+    def test_network_path_references_validate_host_and_port(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website"
+            site.mkdir()
+            (site / "links.md").write_text("[A](//cdn.example:bad/a) [B](//:443/b) [C](//cdn.example:443/c)")
+            errors = VERIFY.check_repository_links(root)
+            self.assertEqual(len(errors), 2)
+            self.assertIn("invalid URL '//cdn.example:bad/a'", errors[0])
+            self.assertIn("invalid URL '//:443/b'", errors[1])
 
     def test_repository_links_keep_combining_marks_in_markdown_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1506,6 +1599,30 @@ class WebsiteTranslationChecks(unittest.TestCase):
         self.assertEqual(links["pt-BR"]["data-dismiss"], "Fechar")
         self.assertNotIn("data-offer", links["bg"])
         self.assertNotIn("data-offer", links["de"])
+
+    def test_edition_rendering_reuses_the_build_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            site.mkdir(parents=True)
+            (site / "index.html").write_text(
+                '<html lang="en"><head></head><body><details class="language-picker"></details>'
+                '<main><p>Guide</p></main></body></html>'
+            )
+            inventory = [{"code": code, "name": code, "dir": "ltr"} for code in ("en", "de", "fr")]
+            output = root / "website/_site"
+            with (
+                patch.object(website_i18n, "extract_catalogs", return_value=[]),
+                patch.object(website_i18n, "languages", return_value=inventory) as read,
+                patch.object(website_i18n, "checked_catalog", side_effect=[
+                    ({("page:index.html", "Guide"): "Anleitung"}, []), ({}, []),
+                ]),
+            ):
+                build_translations(root, output)
+            self.assertEqual(read.call_count, 1)
+            self.assertIn("Anleitung", (output / "de/index.html").read_text())
+            self.assertIn("translation-notice", (output / "fr/index.html").read_text())
+            self.assertIn('data-language="fr"', (output / "index.html").read_text())
 
     def test_language_inventory_preserves_script_identity(self):
         with tempfile.TemporaryDirectory() as directory:
