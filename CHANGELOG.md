@@ -16,6 +16,8 @@
 
 - Reduce repeated property-key encoding overhead when computing canonical Evidence digests.
 
+- Reuse matching row key order when saving canonical Evidence bundles and snapshots.
+
 - Show the category each Gradle dependency requests, including platform and enforced-platform, alongside its containing variant. [#15818](https://github.com/morluto/rea/pull/15818). Thanks @WoWHellgarve-HolyDeeW.
 
 - Inspect Amiga Hunk load files and extract stored code/data offline, preserving later hunks across file-level debug records. [#14932](https://github.com/morluto/rea/pull/14932). Thanks @mvanhorn.
@@ -366,6 +368,8 @@
 - Keep counters independent when replaying captured creates whose field names contain slashes or collection paths. [#20032](https://github.com/morluto/rea/pull/20032). Thanks @ShuaixinHuang01.
 
 - Avoid filtering the same analysis view twice when its first row exceeds the page budget.
+
+- Skip sorting analysis view indices already supplied in source order.
 
 - Speed up analysis views with long lists of limitations or unknowns while preserving required messages and omission counts.
 
