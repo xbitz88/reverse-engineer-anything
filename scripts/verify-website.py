@@ -132,7 +132,7 @@ def check_repository_links(root):
                         errors.append(f"{label}: missing repository file: {reference}")
                 continue
             if url.hostname == "github.com":
-                match = re.match(r"^/morluto/rea/(?:blob|tree)/main/(.+)$", url.path)
+                match = re.match(r"^/morluto/rea/(?:blob|tree)/(?:refs/heads/)?main/(.+)$", url.path)
                 if not match:
                     continue
                 target = resolve_target(root / unquote(match[1]))
@@ -223,8 +223,7 @@ class HtmlReferences(PageMetadata):
             self.canonicals.append(attributes.get("href") or "")
 
     def handle_page_text(self, data):
-        if self.cdata_elem not in ("script", "style"):
-            self.text.append(data)
+        self.text.append(data)
 
 
 def check_search_metadata(site, pages, unreadable=()):
