@@ -42,6 +42,10 @@ WEBSITE = load_script("website")
 AUDIT = load_script("audit-website-links")
 
 
+def audit_fixture_url(url):
+    return AUDIT.audit_url((url, {AUDIT.AuthoredReference("fixture.html", url)}))
+
+
 @contextlib.contextmanager
 def website_project(*directories):
     with tempfile.TemporaryDirectory() as directory:
@@ -125,7 +129,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
                 "https://github.com/example/project/tree/",
             ):
                 with self.subTest(url=base + suffix), patch.object(AUDIT, "github_api", side_effect=github_api):
-                    report = AUDIT.audit_url((base + suffix, ["fixture.html"]))
+                    report = audit_fixture_url(base + suffix)
                     self.assertEqual(report["status"], "ok")
                     self.assertEqual(report["endpoint"], endpoint)
 
@@ -154,7 +158,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
             ({"assets": [None, {"name": "pkg.zip"}]}, "ok"), ({"assets": []}, "broken"),
         ]:
             with self.subTest(data=data), patch.object(AUDIT, "github_api", return_value=data):
-                self.assertEqual(AUDIT.audit_url((url, ["guide.md"]))["status"], status)
+                self.assertEqual(audit_fixture_url(url)["status"], status)
 
     def test_release_routes_check_the_requested_tag_and_asset(self):
         cases = (
@@ -171,7 +175,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
         for route, endpoint, status in cases:
             with self.subTest(route=route), patch.object(AUDIT, 'github_api', return_value={'assets': [{'name': 'tool kit.zip'}]}) as request:
                 url = 'https://github.com/example/project/releases/' + route
-                report = AUDIT.audit_url((url, ['fixture.html']))
+                report = audit_fixture_url(url)
                 self.assertEqual(report['status'], status)
                 request.assert_called_once_with('repos/example/project/releases/' + endpoint)
 
@@ -184,7 +188,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
             }
             for base in ("https://raw.githubusercontent.com/example/project/", "https://github.com/example/project/blob/"):
                 with self.subTest(ref=ref, base=base), patch.object(AUDIT, "github_api", side_effect=responses.__getitem__):
-                    report = AUDIT.audit_url((base + ref + "/README.md", ["fixture.html"]))
+                    report = audit_fixture_url(base + ref + "/README.md")
                     self.assertEqual(report["status"], "ok")
                     self.assertEqual(report["endpoint"], f"repos/example/project/contents/README.md?ref={ref}")
 
@@ -213,7 +217,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
         with patch.object(AUDIT, "github_api", side_effect=responses.__getitem__):
             for url, expected in cases:
                 with self.subTest(url=url):
-                    self.assertEqual(AUDIT.audit_url((url, ["fixture.html"]))["status"], expected)
+                    self.assertEqual(audit_fixture_url(url)["status"], expected)
 
     def test_malformed_external_links_do_not_hide_other_audit_results(self):
         invalid = (
@@ -251,6 +255,34 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
                 self.assertEqual(reports[url]["status"], "broken")
                 self.assertEqual(reports[url]["sources"], sorted([html, markdown] if index == 0 else [html]))
                 self.assertIn("Invalid URL", reports[url]["reason"])
+
+    def test_network_paths_use_the_published_site_scheme(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            public = root / "website/public"
+            public.mkdir(parents=True)
+            relative = "//cdn.example.org/icon.png"
+            target = "https:" + relative
+            (public / "index.html").write_text(
+                f'<img src="{relative}"><img src="{target}"><a href="/local">'
+            )
+            (root / "website/doc.md").write_text(f"[icon]({target})")
+            links = AUDIT.external_links(root)
+            self.assertEqual(set(links), {target})
+            with patch.object(AUDIT, "urlopen") as request:
+                response = request.return_value.__enter__.return_value
+                response.status = 200
+                response.url = target
+                report, = map(AUDIT.audit_url, links.items())
+            self.assertEqual(request.call_count, 1)
+            self.assertEqual(request.call_args.args[0].full_url, target)
+            self.assertEqual(report["url"], target)
+            self.assertEqual(report["sources"], ["website/doc.md", "website/public/index.html"])
+            self.assertEqual(report["authored_references"], [
+                {"source": "website/doc.md", "url": target},
+                {"source": "website/public/index.html", "url": relative},
+                {"source": "website/public/index.html", "url": target},
+            ])
 
     def test_markdown_destinations_reach_both_link_checks(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -295,7 +327,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
         for failure, status in cases:
             for base in ("https://raw.githubusercontent.com/example/project/", "https://github.com/example/project/blob/"):
                 with self.subTest(failure=str(failure), base=base), patch.object(AUDIT, "github_api", side_effect=failure):
-                    report = AUDIT.audit_url((base + "a" * 40 + "/missing.md", ["fixture.html"]))
+                    report = audit_fixture_url(base + "a" * 40 + "/missing.md")
                     self.assertEqual(report["status"], status)
                     self.assertEqual(report["reason"], str(failure))
 
@@ -820,6 +852,50 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
 class WebsiteTranslationChecks(unittest.TestCase):
     """Exercise source edits, translated evidence and language editions at their consumers."""
 
+    def test_adjacent_attributes_preserve_quoted_examples_during_localization(self):
+        from website_i18n import rewrite_edition_tags
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            page = root / "website/public/index.html"
+            page.parent.mkdir(parents=True)
+            for separator in ("", " "):
+                prefix = f"""<a id="x"{separator}data-note='Example class="old' """
+                source = prefix + 'href="path/?a=1&amp;b=2">Go</a>'
+                with self.subTest(separator=separator):
+                    result = rewrite_edition_tags(root, page, source, {"code": "fr"})
+                    self.assertEqual(result, prefix + 'href="../path/?a=1&amp;b=2">Go</a>')
+
+    def test_localized_link_skips_attribute_examples_in_quoted_text(self):
+        from website_i18n import apply_edits, attribute_edit
+
+        def replace_attribute(raw, name, value):
+            node = Document(raw + "</a>", track_attribute_spans=True).nodes[0]
+            return apply_edits(raw, [attribute_edit(node, name, value)])
+
+        raw = """<a title='Example href="old"' href="path/" data-href="other">"""
+        self.assertEqual(replace_attribute(raw, "href", "fr/?x=1&y=2"),
+                         """<a title='Example href="old"' href="fr/?x=1&amp;y=2" data-href="other">""")
+        with self.assertRaises(ValueError):
+            replace_attribute("""<a title='Example href="old"'>""", "href", "new")
+        with self.assertRaises(ValueError):
+            replace_attribute('<a href="first" HREF="second">', "href", "new")
+
+        with self.assertRaises(ValueError):
+            replace_attribute('<a href=first HREF="second">', "href", "new")
+
+    def test_translated_attributes_share_the_parsed_start_tag(self):
+        source = '<img alt="Open chart" src="a.svg" title="More details"><input placeholder="Search">'
+        messages = {
+            ("page:guide.html", "Open chart"): "Ouvrir",
+            ("page:guide.html", "More details"): "A & B",
+            ("page:guide.html", "Search"): "Rechercher",
+        }
+        with patch("website_i18n.Document", wraps=Document) as parse:
+            translated = website_i18n.render_attributes(source, "guide.html", messages)
+            parse.assert_called_once_with(source, track_attribute_spans=True)
+        self.assertEqual(translated, '<img alt="Ouvrir" src="a.svg" title="A &amp; B"><input placeholder="Rechercher">')
+
     def test_translation_keeps_malformed_references_for_the_verifier(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1119,6 +1195,14 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 content = site / "index.html" if use_symlink else site
                 self.assertEqual(site.is_symlink(), use_symlink)
                 self.assertEqual(content.read_text(), "previous")
+
+    def test_inline_code_is_not_interpreted_as_another_translation_slot(self):
+        from website_i18n import render_prose
+
+        source = "<p>Keep <code>{ph1}</code> and <code>value</code>.</p>"
+        messages = {("page:guide.html", "Keep {ph0} and {ph1}."): "Gardez {ph0} et {ph1}."}
+        self.assertEqual(render_prose(source, "guide.html", messages),
+                         "<p>Gardez <code>{ph1}</code> et <code>value</code>.</p>")
 
     def test_broken_placeholders_and_inline_markup_fail_before_replacing_preview(self):
         with self.translated_project() as root:
