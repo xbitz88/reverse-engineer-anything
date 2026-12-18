@@ -8,6 +8,8 @@
 
 - Reject a qualified npm package whose release channel disagrees with its version before preparing publication.
 
+- Report the available and required byte counts for truncated Image4 headers and values. [#21236](https://github.com/morluto/rea/pull/21236). Thanks @2SinceJuly.
+
 - Use portable CI for Lua bytecode changes and select macOS when affected tests need it.
 
 - Include scheduled CI runs in timing reports when busy PR and push traffic fills the recent run listing.
@@ -116,7 +118,11 @@
 
 ### Changes
 
+- Use the official Node distribution for the final CI gate and fall back to setup-node when downloads fail.
+
 - Copy regular files directly when preparing the repository skill snapshot for package verification.
+
+- Fetch cache retention scripts and key inputs in one verified request to avoid checkout timeouts.
 
 - Build the macOS process helper once for Apple artifact tests while keeping compiler regressions on the fallback path.
 
@@ -227,6 +233,8 @@
 - Report OpenJDK 8 native thread creation failures as retryable capacity errors. [#20885](https://github.com/morluto/rea/pull/20885). Thanks @mvanhorn.
 
 - Verify that a GitHub release asset upload completed before confirming a website download link. [#21205](https://github.com/morluto/rea/pull/21205). Thanks @2SinceJuly.
+
+- Verify main-branch GitHub raw download links against repository files during offline website checks. [#21233](https://github.com/morluto/rea/pull/21233). Thanks @XiaoBinGan.
 
 - Preserve links when a website label contains an HTML attribute example. [#20919](https://github.com/morluto/rea/pull/20919). Thanks @ShuaixinHuang.
 
