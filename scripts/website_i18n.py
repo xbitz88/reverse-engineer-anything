@@ -223,10 +223,10 @@ def translation_disabled(node):
     return "data-i18n-skip" in node.attrs or (node.attrs.get("translate") or "").lower() == "no"
 
 
-def skipped(node):
+def skipped(node, *, protected=PROTECTED):
     """Respect protected evidence and explicit exclusions throughout a subtree."""
     while node:
-        if node.tag in PROTECTED or translation_disabled(node):
+        if node.tag in protected or translation_disabled(node):
             return True
         node = node.parent
     return False
@@ -392,7 +392,9 @@ def figure_units(source, name):
     """Yield gettext keys and source nodes for translatable SVG labels."""
     context = "figure:" + name
     for node in Document(source).nodes:
-        if node.tag in {"text", "title", "desc"} and not any(isinstance(child, Node) for child in node.children):
+        if node.tag not in {"text", "title", "desc"} or skipped(node, protected=()):
+            continue
+        if not any(isinstance(child, Node) for child in node.children):
             text = unescape(source[node.open_end:node.end_start]).strip()
             if translatable(text):
                 yield (context, text), node
@@ -566,10 +568,11 @@ def render_prose(source, relative, messages):
         if fields(text) != fields(translated):
             raise ValueError(f"{relative}: changed placeholders")
         rendered = restore_inline(translated, slots)
-        try:
-            Document("<div>" + rendered + "</div>")
-        except ValueError as error:
-            raise ValueError(f"{relative}: invalid translated markup in {text[:100]!r}: {error}") from error
+        if slots:
+            try:
+                Document("<div>" + rendered + "</div>")
+            except ValueError as error:
+                raise ValueError(f"{relative}: invalid translated markup in {text[:100]!r}: {error}") from error
         raw = source[start:end]
         leading = re.match(r"\s*", raw)[0]
         trailing = re.search(r"\s*$", raw)[0]

@@ -259,6 +259,33 @@ await test("a Markdown preference keeps validators on responses without a Markdo
   assert.equal(await fresh.text(), "<h1>Guide</h1>");
 });
 
+await test("invalid Accept quality values drop only their own range", async () => {
+  for (const accept of [
+    "text/markdown;q=bad, text/html;q=0, */*;q=1",
+    "text/markdown;q=1.5, text/html;q=0, */*;q=1",
+    "text/markdown;q=-0.1, text/html;q=0, */*;q=1",
+    "text/markdown;q=, text/html;q=0, */*;q=1",
+  ]) {
+    const response = await fetchAsset("/guide/", {
+      headers: { Accept: accept },
+    });
+    assert.equal(
+      response.headers.get("Content-Type"),
+      "text/markdown; charset=utf-8",
+      accept,
+    );
+    assert.equal(await response.text(), "# Guide", accept);
+  }
+});
+
+await test("an Accept quality parameter without a value does not select Markdown", async () => {
+  const response = await fetchAsset("/guide/", {
+    headers: { Accept: "text/markdown;q, text/html;q=0.2" },
+  });
+  assert.equal(response.headers.get("Content-Type"), "text/html");
+  assert.equal(await response.text(), "<h1>Guide</h1>");
+});
+
 await test("quoted Accept parameters do not split media ranges", async () => {
   for (const [accept, markdown] of [
     ['text/html; note="a,b"; q=0.1, text/markdown; q=0.5', true],
@@ -303,6 +330,48 @@ await test("Markdown Accept ranges require a matching charset", async () => {
     assert.equal(
       response.headers.get("Content-Type"),
       markdown ? "text/markdown; charset=utf-8" : "text/html",
+      accept,
+    );
+    assert.equal(
+      await response.text(),
+      markdown ? "# Guide" : "<h1>Guide</h1>",
+      accept,
+    );
+  }
+});
+
+await test("Accept charset constraints and specificity apply to HTML ranges too", async () => {
+  for (const [accept, markdown] of [
+    [
+      "text/markdown; charset=utf-8; q=0.5, text/html; charset=iso-8859-1; q=0.9",
+      true,
+    ],
+    [
+      "text/markdown; charset=utf-8; q=0.9, text/html; charset=iso-8859-1; q=0.8",
+      true,
+    ],
+    [
+      "text/markdown; charset=utf-8; q=0.5, text/*; charset=iso-8859-1; q=0.9",
+      true,
+    ],
+    [
+      "text/html; charset=utf-8; q=0.4, text/html; q=0.9, text/markdown; q=0.5",
+      true,
+    ],
+    [
+      "text/markdown; charset=utf-8; q=0.8, text/html; charset=UTF-8; q=0.9",
+      false,
+    ],
+    ["text/markdown; q=0.5, text/html; q=0.9", false],
+  ]) {
+    const response = await fetchAsset(
+      "/guide/",
+      { headers: { Accept: accept } },
+      { htmlType: "text/html; charset=utf-8" },
+    );
+    assert.equal(
+      response.headers.get("Content-Type"),
+      markdown ? "text/markdown; charset=utf-8" : "text/html; charset=utf-8",
       accept,
     );
     assert.equal(
