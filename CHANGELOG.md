@@ -4,6 +4,8 @@
 
 - Report a UF2 file cut inside its first 512-byte block after the start magic as truncated.
 
+- Report a NIBArchive file whose surviving bytes end before its declared tables as truncated.
+
 - Report a Bink 2 file that ends after the `KB2` magic as truncated with its available and required header byte counts.
 
 - Reject a qualified npm package whose release channel disagrees with its version before preparing publication.
@@ -11,6 +13,8 @@
 - Report the available and required byte counts for truncated Image4 headers and values. [#21236](https://github.com/morluto/rea/pull/21236). Thanks @2SinceJuly.
 
 - Use portable CI for Lua bytecode changes and select macOS when affected tests need it.
+
+- Identify truncated gzip payloads when inspecting macOS installer packages. [#21248](https://github.com/morluto/rea/pull/21248). Thanks @XiaoBinGan.
 
 - Include scheduled CI runs in timing reports when busy PR and push traffic fills the recent run listing.
 
@@ -41,6 +45,8 @@
 - Show the category each Gradle dependency requests, including platform and enforced-platform, alongside its containing variant. [#15818](https://github.com/morluto/rea/pull/15818). Thanks @WoWHellgarve-HolyDeeW.
 
 - Inspect Amiga Hunk load files and extract stored code/data offline, preserving later hunks across file-level debug records. [#14932](https://github.com/morluto/rea/pull/14932). Thanks @mvanhorn.
+
+- Recognize short Amiga Hunk headers and report truncation when the available header fields are consistent with the format.
 
 - Report inline Rock Ridge alternate names in the primary ISO 9660 tree alongside the original ISO identifiers. [#15848](https://github.com/morluto/rea/pull/15848). Thanks @WoWHellgarve-HolyDeeW.
 

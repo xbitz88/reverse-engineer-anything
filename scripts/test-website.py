@@ -1613,6 +1613,29 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                         f"website/guide.md: missing repository file: {base}{link}" for link in rejected
                     ])
 
+    def test_repository_blob_and_tree_routes_match_the_target_kind(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website/public").mkdir(parents=True)
+            (root / "docs").mkdir()
+            (root / "docs/read me.md").write_text("# Read\n", encoding="utf-8")
+            repo = "https://github.com/morluto/rea"
+            (root / "website/guide.md").write_text(
+                f"[File]({repo}/blob/main/docs/read%20me.md)\n"
+                f"[Directory]({repo}/tree/main/docs)\n"
+                f"[Directory as blob]({repo}/blob/main/docs)\n"
+                f"[Literal slash after file]({repo}/blob/main/docs/read%20me.md/)\n"
+                f"[Encoded slash after file]({repo}/blob/main/docs/read%20me.md%2F)\n"
+                f"[File as tree]({repo}/tree/main/docs/read%20me.md)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(VERIFY.check_repository_links(root), [
+                f"website/guide.md: missing repository file: {repo}/blob/main/docs",
+                f"website/guide.md: missing repository file: {repo}/blob/main/docs/read%20me.md/",
+                f"website/guide.md: missing repository file: {repo}/blob/main/docs/read%20me.md%2F",
+                f"website/guide.md: missing repository directory: {repo}/tree/main/docs/read%20me.md",
+            ])
+
     def test_repository_root_links_preserve_fragments_and_containment(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "repo"
@@ -2741,6 +2764,43 @@ class WebsiteTranslationChecks(unittest.TestCase):
             self.assertIn("Live text", entries)
             self.assertNotIn("Draft template", entries)
             self.assertNotIn("Template label", entries)
+
+    def test_html_self_closing_start_tags_keep_their_following_content(self):
+        for tag, text in (("p", "Hello"), ("section", "Guide")):
+            source = f"<main><{tag}/>{text}</{tag}></main>"
+            messages = {("page:guide", text): "Bonjour"}
+            with self.subTest(tag=tag):
+                Document(source)
+                self.assertEqual(
+                    [(context, value) for context, value, *_ in prose_units(source, "guide")],
+                    [("page:guide", text)],
+                )
+                self.assertEqual(
+                    website_i18n.render_prose(source, "guide", messages),
+                    f"<main><{tag}/>Bonjour</{tag}></main>",
+                )
+
+    def test_foreign_self_closing_tags_keep_their_own_scope(self):
+        source = "<main><p>Hello</p><svg><path/><title/></svg></main>"
+        self.assertEqual(
+            [value for _, value, *_ in prose_units(source, "guide")],
+            ["Hello"],
+        )
+        self.assertEqual(
+            website_i18n.render_prose(source, "guide", {("page:guide", "Hello"): "Bonjour"}),
+            "<main><p>Bonjour</p><svg><path/><title/></svg></main>",
+        )
+
+    def test_legacy_html_void_elements_keep_following_prose_outside(self):
+        messages = {("page:guide", "Hello"): "Bonjour"}
+        for tag in ("br", "basefont", "bgsound", "frame", "keygen"):
+            with self.subTest(tag=tag):
+                source = f"<main><{tag}/><p>Hello</p></main>"
+                self.assertEqual(
+                    website_i18n.render_prose(source, "guide", messages),
+                    f"<main><{tag}/><p>Bonjour</p></main>",
+                )
+
 
     def test_self_closing_template_keeps_following_content_inert_for_translation(self):
         source = ('<p>Live text</p><template/><p>Draft template</p>'
