@@ -122,6 +122,8 @@
 
 - Keep values such as `--json` attached to the CLI option that takes them. [#20510](https://github.com/morluto/rea/pull/20510). Thanks @Anurag-5ingh.
 
+- Report truncated devicetree headers and blobs with their available and required byte counts. [#20929](https://github.com/morluto/rea/pull/20929). Thanks @2SinceJuly.
+
 - Show how to install a compatible process-table utility when MCP doctor cannot start on Linux.
 
 - Report OpenJDK 8 native thread creation failures as retryable capacity errors. [#20885](https://github.com/morluto/rea/pull/20885). Thanks @mvanhorn.
@@ -131,6 +133,8 @@
 - Point unsupported OpusHead version errors to the version byte after the Ogg page header and segment table.
 
 - Report incomplete zlib streams in compressed Flash SWF files as truncated. [#20870](https://github.com/morluto/rea/pull/20870). Thanks @2SinceJuly.
+
+- Report truncated bFLT headers with their available and required byte counts once the format is recognized. [#20926](https://github.com/morluto/rea/pull/20926). Thanks @2SinceJuly.
 
 - Verify the RFC 3533 CRC32 of each examined Ogg Opus header page and report mismatches as a limitation with unknown coverage, keeping the page regions and header facts listed. The opaque audio tail is not CRC-checked. [#20355](https://github.com/morluto/rea/issues/20355).
 
@@ -1267,6 +1271,8 @@
 - Save the parent Evidence when a source-location page exceeds its CLI byte limit so the page can be retried from the bundle. [#20764](https://github.com/morluto/rea/issues/20764). Thanks @2SinceJuly.
 
 - Preserve `Vary: Accept` on conditional HTML responses for pages with a Markdown sidecar. [#19676](https://github.com/morluto/rea/pull/19676). Thanks @Zarl-prog.
+
+- Preserve code blocks containing backticks in full-page website Markdown. [#20871](https://github.com/morluto/rea/pull/20871). Thanks @ShuaixinHuang.
 
 - Preserve combining marks when checking website links to GitHub-style Markdown headings. [#19687](https://github.com/morluto/rea/pull/19687). Thanks @Zarl-prog.
 

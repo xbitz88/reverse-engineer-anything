@@ -740,6 +740,21 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                         "website/README.md: missing repository target: ../../outside.md",
                     ])
 
+    def test_site_resolution_is_shared_per_run_without_dropping_fragments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory).resolve()
+            (site / "index.html").write_text('<a href="guide.html#one">One</a><a href="guide.html#two">Two</a>')
+            guide = site / "guide.html"
+            guide.write_text('<h1 id="one">Guide</h1>')
+            with patch.object(Path, "resolve", autospec=True, side_effect=Path.resolve) as resolve:
+                errors = VERIFY.check_site(site)[3]
+                self.assertEqual(sum(call.args == (guide,) for call in resolve.call_args_list), 1)
+            self.assertIn("index.html: missing HTML fragment: guide.html#two", errors)
+            guide.unlink()
+            errors = VERIFY.check_site(site)[3]
+            for fragment in ("one", "two"):
+                self.assertIn(f"index.html: missing local target: guide.html#{fragment}", errors)
+
     def test_site_links_preserve_containment_through_aliased_roots(self):
         with tempfile.TemporaryDirectory() as directory:
             site = (Path(directory) / "site").resolve()
@@ -833,6 +848,14 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 for link in bad_links:
                     with self.subTest(published=published, link=link):
                         self.assertTrue(any(f"{published}: invalid URL '{link}'" in error for error in diagnostics))
+
+    def test_span_edits_keep_original_offsets_and_reject_invalid_ranges(self):
+        from website_i18n import apply_edits
+
+        self.assertEqual(apply_edits("α beta γ", [(7, 8, "end"), (2, 6, "B")]), "α B end")
+        for edits in ([(-1, 1, "")], [(2, 1, "")], [(0, 2, ""), (1, 3, "")]):
+            with self.subTest(edits=edits), self.assertRaises(ValueError):
+                apply_edits("abc", edits)
 
     def test_language_switcher_preserves_encoded_paths_under_both_site_prefixes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -954,6 +977,26 @@ class WebsiteTranslationChecks(unittest.TestCase):
             WEBSITE.sync_pages(root)
             extract_catalogs(root)
             yield root
+
+    def test_catalog_missing_order_and_duplicate_message_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "website/locales/fr/messages.po"
+            path.parent.mkdir(parents=True)
+            catalog = polib.POFile()
+            catalog.metadata = {"Language": "fr"}
+            template = [polib.POEntry(msgctxt=context, msgid="Read") for context in ("a", "b", "c")]
+            catalog.extend([template[1], template[0], polib.POEntry(msgctxt="c", msgid="Read", obsolete=True)])
+            catalog.save(path)
+            _, missing = checked_catalog(root, {"code": "fr"}, template)
+            self.assertEqual(missing, [("b", "Read"), ("a", "Read"), ("c", "Read")])
+            for obsolete in (False, True):
+                with self.subTest(obsolete=obsolete):
+                    catalog.append(polib.POEntry(msgctxt="a", msgid="Read", obsolete=obsolete))
+                    catalog.save(path)
+                    with self.assertRaises(ValueError):
+                        checked_catalog(root, {"code": "fr"}, template)
+                    catalog.pop()
 
     def test_source_change_preserves_review_and_excludes_stale_translation_from_search(self):
         with self.translated_project() as root:
@@ -1108,6 +1151,21 @@ class WebsiteTranslationChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing languages.json"):
                 build_translations(root, site)
             self.assertEqual((site / "zh-CN/index.html").read_bytes(), before)
+
+    def test_runtime_labels_require_a_complete_literal_argument(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "website/public/assets/controls.js"
+            script.parent.mkdir(parents=True)
+            for expression in ('"Pause " + action', '"Play".toUpperCase()', '"Wait" || fallback'):
+                with self.subTest(expression=expression):
+                    script.write_text(f"t({expression})")
+                    with self.assertRaisesRegex(ValueError, "one literal message"):
+                        read_runtime(root)
+            script.write_text('t("Show \\"details\\"" )\nt("Page {number}"\n, { number })')
+            labels = read_runtime(root)
+            self.assertIn('Show "details"', labels)
+            self.assertIn("Page {number}", labels)
 
     def test_runtime_message_drift_and_page_specific_completeness(self):
         with self.translated_project() as root:

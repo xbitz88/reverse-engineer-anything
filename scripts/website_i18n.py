@@ -309,7 +309,7 @@ def runtime_units(root):
         if path.name == "i18n.js":
             continue
         source = path.read_text(encoding="utf-8")
-        calls = list(re.finditer(r'\bt\(\s*("(?:[^"\\]|\\.)*")', source))
+        calls = list(re.finditer(r'\bt\(\s*("(?:[^"\\]|\\.)*")(?=\s*[,)])', source))
         if len(calls) != len(re.findall(r"\bt\(", source)):
             raise ValueError(f'{path.name}: use t("one literal message", namedValues)')
         script = path.relative_to(site).as_posix()
@@ -423,15 +423,19 @@ def fields(text):
 def checked_catalog(root, language, template, strict=False):
     """Reject malformed catalogs and report missing or fuzzy messages independently."""
     path = root / "website/locales" / language["code"] / "messages.po"
-    catalog = polib.pofile(path, encoding="utf-8", check_for_duplicates=True)
+    catalog = polib.pofile(path, encoding="utf-8")
+    active_by_key = {}
     if catalog.metadata.get("Language") != language["code"]:
         raise ValueError(f"{path}: wrong Language header")
     messages, missing = {}, []
     source = {(entry.msgctxt, entry.msgid): entry for entry in template}
     for entry in catalog:
+        key = entry.msgctxt, entry.msgid
+        if key in active_by_key:
+            raise ValueError(f"{path}: Duplicate message: {key!r}")
+        active_by_key[key] = not entry.obsolete
         if entry.obsolete:
             continue
-        key = entry.msgctxt, entry.msgid
         if key not in source:
             raise ValueError(f"{path}: obsolete source still active: {entry.msgid[:80]}")
         if entry.msgid_plural or entry.msgstr_plural:
@@ -451,7 +455,7 @@ def checked_catalog(root, language, template, strict=False):
             except ValueError as error:
                 raise ValueError(f"{path}: {entry.msgctxt}: invalid inline markup in {entry.msgid[:100]!r}: {error}") from error
         messages[key] = entry.msgstr.strip()
-    missing.extend(key for key in source if key not in messages and key not in missing)
+    missing.extend(key for key in source if not active_by_key.get(key))
     if strict and missing:
         raise ValueError(f"{path}: {len(missing)} untranslated/fuzzy messages; first: {missing[0][1][:100]}")
     return messages, missing
@@ -469,12 +473,16 @@ def replace_attribute(raw, name, value):
 def apply_edits(source, edits):
     """Apply non-overlapping spans from the end, preserving untouched evidence byte-for-byte."""
     end = len(source)
+    parts = []
     for start, stop, replacement in sorted(edits, reverse=True):
+        if not 0 <= start <= stop <= len(source):
+            raise ValueError("Invalid translation span")
         if stop > end:
             raise ValueError("Overlapping translation spans")
-        source = source[:start] + replacement + source[stop:]
+        parts.extend((source[stop:end], replacement))
         end = start
-    return source
+    parts.append(source[:end])
+    return "".join(reversed(parts))
 
 
 def render_prose(source, relative, messages):
