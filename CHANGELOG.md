@@ -8,13 +8,19 @@
 
 - Report a NIBArchive file whose surviving bytes end before its declared tables as truncated.
 
+- Report truncated MetaTrader EX4 and EX5 resource sections with their available and required byte counts. [#21358](https://github.com/morluto/rea/pull/21358). Thanks @XiaoBinGan.
+
 - Report a .NET bundle cut before or inside its bundle ID as truncated with the missing byte extent.
 
 - Report a Bink 2 file that ends after the `KB2` magic as truncated with its available and required header byte counts.
 
+- Report a cut ar member header as truncated and keep readable members in the partial inventory.
+
 - Report truncated NRO segments and assets with the required and available byte counts.
 
 - Translate separate website paragraphs when their optional closing tags are omitted.
+
+- Translate website list items when their optional closing tags are omitted. [#21356](https://github.com/morluto/rea/pull/21356). Thanks @XiaoBinGan.
 
 - Preserve visible breadcrumb metadata after self-closing templates inside SVG and MathML.
 
@@ -22,11 +28,15 @@
 
 - Pause showcase rotation while the page is hidden and resume from the same progress.
 
+- Keep browser shortcuts available when a showcase tab has focus. [#21365](https://github.com/morluto/rea/pull/21365). Thanks @2SinceJuly.
+
 - Reject a qualified npm package whose release channel disagrees with its version before preparing publication.
 
 - Keep the website theme switch usable when label translations fail to load.
 
 - Keep contributor search usable while translated result counts load or when translation fails.
+
+- Preserve contributor searches when Escape cancels text composition. [#21363](https://github.com/morluto/rea/pull/21363). Thanks @2SinceJuly.
 
 - Report the available and required byte counts for truncated Image4 headers and values. [#21236](https://github.com/morluto/rea/pull/21236). Thanks @2SinceJuly.
 
