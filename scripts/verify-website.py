@@ -254,6 +254,7 @@ class HtmlReferences(PageMetadata):
         )
         for attribute, applies in (
             ("src", uses_src),
+            ("href", tag == "link"),
             ("poster", tag == "video"),
             ("data", tag == "object"),
         ):
@@ -470,6 +471,9 @@ def check_search_metadata(site, pages, unreadable=(), *, resolve_target=None):
                 stream.seek(-len(PNG_END_CHUNK), SEEK_END)
                 if stream.read(len(PNG_END_CHUNK)) != PNG_END_CHUNK:
                     errors.append(f"Social preview PNG has an invalid end chunk: {preview}")
+                    continue
+                with Image.open(stream, formats=["PNG"]) as pixels:
+                    pixels.load()
         except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
             errors.append(f"Social preview PNG is invalid: {preview}: {error}")
     return len(indexable), errors

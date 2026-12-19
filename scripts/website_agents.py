@@ -36,6 +36,7 @@ class ReadingMarkdown(MarkdownConverter):
             text = escape_markdown_label(text)
         text = super().escape(text, parent_tags)
         text = escape_entity_prefixes(text)
+        text = re.sub(r"^([ \t]*)>", r"\1&gt;", text, flags=re.MULTILINE)
         return text.replace("<", "&lt;")
 
     def convert_th(self, el, text, parent_tags):
@@ -65,6 +66,8 @@ def section_payload(main, canonical):
     for section in main.select("section.article-section[id]"):
         if not section.find("h2", recursive=False):
             continue
+        if section["id"] in sections:
+            raise ValueError(f"Duplicate copyable section ID {section['id']!r} on {canonical}")
         source = canonical + "#" + quote(section["id"], safe="")
         sections[section["id"]] = converter.convert_soup(section).strip() + "\n\n" + source
     if not sections:
@@ -209,7 +212,6 @@ def prepare_markdown(site):
         title = metadata.titles[0] if metadata.titles else "REA"
         header = yaml.safe_dump({"title": title, "url": canonical}, allow_unicode=True, sort_keys=False)
         markdown = converter.convert_soup(main).strip()
-        sidecar.write_text(f"---\n{header}---\n\n{markdown}\n", encoding="utf-8")
         parts = path.relative_to(site).parts
         if parts[0] == (soup.html or {}).get("lang"):
             parts = parts[1:]
@@ -228,6 +230,7 @@ def prepare_markdown(site):
             source = source[:body_end] + section_payload(main, canonical) + source[body_end:]
         if head_end is not None:
             source = source[:head_end] + links + source[head_end:]
+        sidecar.write_text(f"---\n{header}---\n\n{markdown}\n", encoding="utf-8")
         path.write_text(source, encoding="utf-8")
         count += 1
     for edition, guides in indexes.items():

@@ -807,6 +807,24 @@ class WebsiteSearchChecks(unittest.TestCase):
                 errors = VERIFY.check_search_metadata(site, {})[1]
                 self.assertTrue(any("rea-social-card.png" in e for e in errors))
 
+    def test_social_preview_requires_decodable_pixels_even_with_valid_checksums(self):
+        from struct import pack
+        from PIL import Image, PngImagePlugin
+
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            card = site / "assets/rea-social-card.png"
+            card.parent.mkdir()
+            with card.open("wb") as stream:
+                stream.write(b"\x89PNG\r\n\x1a\n")
+                PngImagePlugin.putchunk(stream, b"IHDR", pack(">IIBBBBB", 1200, 630, 8, 2, 0, 0, 0))
+                PngImagePlugin.putchunk(stream, b"IDAT", b"invalid compressed pixels")
+                PngImagePlugin.putchunk(stream, b"IEND")
+            with Image.open(card) as image:
+                image.verify()
+            errors = VERIFY.check_search_metadata(site, {})[1]
+            self.assertTrue(any("Social preview PNG is invalid: assets/rea-social-card.png" in e for e in errors))
+
     def test_sitemap_and_verifier_use_active_head_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -2592,6 +2610,31 @@ class WebsiteTranslationChecks(unittest.TestCase):
                         checked_catalog(root, {"code": "fr"}, template)
                     catalog.pop()
 
+    def test_duplicate_translations_block_extraction_before_any_write(self):
+        for obsolete in ((False, False), (False, True), (True, True)):
+            with self.subTest(obsolete=obsolete), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                path = root / "website/locales/fr/messages.po"
+                path.parent.mkdir(parents=True)
+                catalog = polib.POFile()
+                catalog.metadata = {"Language": "fr"}
+                for value, archived in zip(("Lire", "Consulter"), obsolete, strict=True):
+                    catalog.append(polib.POEntry(
+                        msgctxt="page", msgid="Read", msgstr=value, obsolete=archived,
+                    ))
+                catalog.save(path)
+                original = path.read_bytes()
+                template = polib.POFile()
+                template.append(polib.POEntry(msgctxt="page", msgid="Read"))
+                with (
+                    patch.object(website_i18n, "languages", return_value=[{"code": "en"}, {"code": "fr"}]),
+                    patch.object(website_i18n, "source_catalog", return_value=template),
+                    self.assertRaisesRegex(ValueError, "Duplicate message"),
+                ):
+                    extract_catalogs(root)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertFalse((root / "website/locales/messages.pot").exists())
+
     def test_extract_does_not_relabel_another_languages_translations(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -3458,6 +3501,22 @@ class WebsiteTranslationChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing languages.json"):
                 build_translations(root, site)
             self.assertEqual((site / "zh-CN/index.html").read_bytes(), before)
+
+    def test_nested_runtime_scripts_keep_distinct_page_requirements(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            for folder, label in (("player", "Pause"), ("editor", "Save")):
+                script = site / "assets" / folder / "controls.js"
+                script.parent.mkdir(parents=True)
+                script.write_text(f't("{label}")')
+            page = site / "index.html"
+            page.write_text('<script src="assets/player/controls.js?v=2"></script>')
+            self.assertEqual(read_runtime(root, page), ["Pause"])
+            keys = required_messages(root, page, [])
+            self.assertIn(("runtime", "Pause"), keys)
+            self.assertNotIn(("runtime", "Save"), keys)
+            self.assertIn("Save", read_runtime(root))
 
     def test_spaced_runtime_calls_are_extracted_and_validated(self):
         with tempfile.TemporaryDirectory() as directory:
