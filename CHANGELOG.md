@@ -424,7 +424,7 @@
 
 ### Features
 
-- Recognize standalone JVM class files in artifact inspection and identify fully examined class members in archive inventories without loading the classes.
+- Recognize standalone JVM class files in artifact inspection and identify fully examined class members in archive inventories without loading the classes. Reuse standalone class identity after verifying the original digest.
 
 - Preview hot/cold MCP tool names and descriptions with `load=false`, then load the selected tools by exact name.
 
@@ -559,6 +559,8 @@
 - Generate shell completion scripts and show `rea completions --help` without loading unrelated CLI commands.
 
 ### Fixes
+
+- Refuse a PyTorch checkpoint whose byteorder record is not exactly `little` or `big`, such as `little` with a trailing newline or a leading space, as `torch.load` does, instead of trimming it and reporting little-endian storage. Thanks @mvanhorn.
 
 - Refuse a request that cannot fit the whole investigation retention allowance, even in an empty investigation, as not retryable (`change_first`), naming smaller requests (such as `semantic_analysis` `structure-only`) or a larger process heap, instead of offering a same-call retry that cannot succeed.
 
@@ -1053,6 +1055,8 @@
 - Reuse a single parse when restoring streamed analysis snapshots with sufficient heap headroom, and verify the file bytes on reread.
 
 - Report unknown coverage for UBI images containing corrupt physical eraseblocks, preserving complete volumes and existing diagnostics. [#20060](https://github.com/morluto/rea/pull/20060) Thanks @Plastic-time.
+
+- Show the full end offset of a romfs file data range that passes 4 GiB in its truncation limitation, instead of wrapping it to 32 bits. Thanks @Plastic-time.
 
 - Report a UBI erase-counter header cut off after its magic as truncated and include the available and required bytes. [#20964](https://github.com/morluto/rea/pull/20964). Thanks @XiaoBinGan.
 
@@ -2107,6 +2111,8 @@
 - Read binary property lists with the `bplist01` header that CoreFoundation accepts, so such an Info.plist decodes as binary instead of failing as XML. Thanks @mvanhorn.
 
 - Count the printed output, including the `--full-output` envelope, when `--token-count` reports an argument error. Thanks @mvanhorn.
+
+- Treat an Android boot image AVB footer with a major version newer than 1 as unparsed, as libavb does, instead of reporting its offsets and complete coverage. Thanks @mvanhorn.
 
 ## [7.1.0](https://github.com/morluto/rea/compare/rea-agents-7.0.0...rea-agents-7.1.0) (2026-12-09)
 
