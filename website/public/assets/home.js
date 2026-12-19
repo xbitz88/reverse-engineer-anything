@@ -143,12 +143,17 @@ function initializeHomeNavigation() {
       updateLayout();
     });
   };
+  const sameTabTarget = (link) => {
+    const target =
+      link.getAttribute("target") ||
+      document.querySelector("base[target]")?.target;
+    return (
+      !target || ["_self", "_top", "_parent"].includes(target.toLowerCase())
+    );
+  };
   const isPlainClick = (event) =>
     !event.defaultPrevented &&
-    (
-      event.currentTarget.getAttribute("target") ??
-      document.querySelector("base[target]")?.target
-    )?.toLowerCase() !== "_blank" &&
+    sameTabTarget(event.currentTarget) &&
     event.button === 0 &&
     !event.metaKey &&
     !event.ctrlKey &&
@@ -232,6 +237,7 @@ function initializeShowcaseTabs() {
   const play = () => {
     stop();
     if (still.matches || stoppedForInteraction || document.hidden) return;
+    if (typeof progress?.animate !== "function") return;
     animation = progress.animate(
       [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
       { duration, easing: "linear" },

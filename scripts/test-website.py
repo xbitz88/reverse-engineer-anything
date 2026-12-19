@@ -1699,6 +1699,26 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 self.assertFalse((site / "guides").exists())
                 self.assertEqual(existing.read_text(), "Authored edition")
 
+    def test_new_page_rejects_files_blocking_an_edition_directory(self):
+        for route in ("fr/guides", "fr/guides/demo"):
+            with self.subTest(route=route), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                site = root / "website/public"
+                blocker = site / route
+                blocker.parent.mkdir(parents=True)
+                blocker.write_text("Authored file")
+                template = root / "website/templates/page.html"
+                template.parent.mkdir(parents=True)
+                template.write_text("<main>$title</main>")
+                with (
+                    patch.object(website_i18n, "languages", return_value=[{"code": "en"}, {"code": "fr"}]),
+                    patch.object(WEBSITE, "shared_blocks", return_value={}),
+                    self.assertRaisesRegex(ValueError, route),
+                ):
+                    WEBSITE.new_page(root, "guides/demo", "Demo", "Guide")
+                self.assertFalse((site / "guides").exists())
+                self.assertEqual(blocker.read_text(), "Authored file")
+
     def test_new_page_preserves_dangling_html_links(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -3046,6 +3066,20 @@ class WebsiteTranslationChecks(unittest.TestCase):
             path.write_text('[{"code":"en","name":"English","readme":"README.md","dir":"rtl","dir":"ltr"}]')
             with self.assertRaisesRegex(ValueError, "languages.json.*duplicate.*dir"):
                 languages(root)
+
+    def test_language_picker_rejects_blank_names_and_preserves_multiword_labels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "website/locales/languages.json"
+            path.parent.mkdir(parents=True)
+            item = {"code": "en", "readme": "README.md", "dir": "ltr"}
+            for name in ("   ", "\t\n", "\u00a0"):
+                path.write_text(json.dumps([{**item, "name": name}]))
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, "nonempty"):
+                    language_markup(root, "index.html")
+            path.write_text(json.dumps([{**item, "name": "English (US)"}]))
+            selector, _ = language_markup(root, "index.html")
+            self.assertIn('aria-label="English (US)"', selector)
 
     def test_language_inventory_preserves_script_identity(self):
         with tempfile.TemporaryDirectory() as directory:
