@@ -14,9 +14,13 @@
 
 - Report a NIBArchive file whose surviving bytes end before its declared tables as truncated.
 
+- Report a UnityFS file cut just before its signature terminator as truncated with the required byte count. [#21553](https://github.com/morluto/rea/pull/21553). Thanks @XiaoBinGan.
+
 - Keep the full CI test fallback for fixture paths shown only in comments and for dynamic relative import arguments. [#21513](https://github.com/morluto/rea/pull/21513). Thanks @2SinceJuly.
 
 - Trace static Vitest template arguments when selecting affected tests. [#21519](https://github.com/morluto/rea/pull/21519). Thanks @XiaoBinGan.
+
+- Include tests affected by changed dependencies reached through static CommonJS `require()` calls. [#21556](https://github.com/morluto/rea/pull/21556). Thanks @2SinceJuly.
 
 - Report truncated MetaTrader EX4 and EX5 resource sections with their available and required byte counts. [#21358](https://github.com/morluto/rea/pull/21358). Thanks @XiaoBinGan.
 
@@ -34,11 +38,15 @@
 
 - Report truncated NSO segments with their file offset and available and required byte counts. [#21392](https://github.com/morluto/rea/pull/21392). Thanks @XiaoBinGan.
 
+- Report Android DTBO files cut before the final signature byte as truncated. [#21577](https://github.com/morluto/rea/pull/21577). Thanks @XiaoBinGan.
+
 - Report a Rust dependency section cut inside its zlib stream as truncated. [#21503](https://github.com/morluto/rea/pull/21503). Thanks @XiaoBinGan.
 
 - Report a cut ar member header as truncated and keep readable members in the partial inventory.
 
 - Report a model file cut after the pickle protocol marker as truncated. [#21446](https://github.com/morluto/rea/pull/21446). Thanks @XiaoBinGan.
+
+- Recognize explicit MCP client validators in parenthesized options, including objects with comparison expressions and trailing commas. [#21581](https://github.com/morluto/rea/pull/21581). Thanks @XiaoBinGan.
 
 - Report truncated NRO segments and assets with the required and available byte counts.
 
@@ -54,6 +62,8 @@
 
 - Translate website pages that omit closing head or body tags. [#21465](https://github.com/morluto/rea/pull/21465). Thanks @XiaoBinGan.
 
+- Resolve each runtime script path once per page when collecting website translation messages. [#21559](https://github.com/morluto/rea/pull/21559). Thanks @ShuaixinHuang.
+
 - Translate definition lists with omitted item end tags, including grouped descriptions. [#21403](https://github.com/morluto/rea/pull/21403). Thanks @XiaoBinGan.
 
 - Place translation fallback notices in the visible main region and report pages where no such region exists. [#21546](https://github.com/morluto/rea/pull/21546). Thanks @ShuaixinHuang.
@@ -62,6 +72,8 @@
 
 - Reject new website pages whose routes are already generated for a translation. [#21468](https://github.com/morluto/rea/pull/21468). Thanks @ShuaixinHuang.
 
+- Require the default language link in each website translation group to point to its English edition. [#21558](https://github.com/morluto/rea/pull/21558). Thanks @ShuaixinHuang.
+
 - Translate website table captions with inline markup as a single unit. [#21447](https://github.com/morluto/rea/pull/21447). Thanks @XiaoBinGan.
 
 - Translate website tables with omitted cell, row, and section end tags. [#21421](https://github.com/morluto/rea/pull/21421). Thanks @XiaoBinGan.
@@ -69,6 +81,8 @@
 - Translate website selection choices when option and group end tags are omitted. [#21438](https://github.com/morluto/rea/pull/21438). Thanks @XiaoBinGan.
 
 - Translate visible labels on website options, groups, and media tracks. [#21460](https://github.com/morluto/rea/pull/21460). Thanks @2SinceJuly.
+
+- Translate spoken widget values and role descriptions while preserving numeric values and element references. [#21573](https://github.com/morluto/rea/pull/21573). Thanks @ShuaixinHuang.
 
 - Preserve visible breadcrumb metadata after self-closing templates inside SVG and MathML.
 
@@ -89,6 +103,8 @@
 - Pause showcase rotation while the page is hidden and resume from the same progress.
 
 - Keep the dinosaur demo playable while labels load or when they fail. [#21406](https://github.com/morluto/rea/pull/21406). Thanks @XiaoBinGan.
+
+- Update the website theme color when its metadata name uses mixed case. [#21562](https://github.com/morluto/rea/pull/21562). Thanks @2SinceJuly.
 
 - Keep middle and right pointer presses from triggering the dinosaur demo. [#21521](https://github.com/morluto/rea/pull/21521). Thanks @XiaoBinGan.
 
@@ -144,15 +160,21 @@
 
 - Verify and localize responsive image preload candidates. [#21376](https://github.com/morluto/rea/pull/21376). Thanks @2SinceJuly.
 
+- Report blank responsive image candidate attributes during website verification. [#21563](https://github.com/morluto/rea/pull/21563). Thanks @2SinceJuly.
+
 - Preserve literal link and image examples in website Markdown exports. [#21471](https://github.com/morluto/rea/pull/21471). Thanks @ShuaixinHuang.
 
 - Use the active main region when building guide Markdown and search results. [#21498](https://github.com/morluto/rea/pull/21498). Thanks @ShuaixinHuang.
 
 - Include image alternative text in guide search titles and section labels. [#21545](https://github.com/morluto/rea/pull/21545). Thanks @ShuaixinHuang.
 
+- Keep guide search and copied sections when a language tag and its directory differ only in case. [#21560](https://github.com/morluto/rea/pull/21560). Thanks @ShuaixinHuang.
+
 - Audit external asset links in published CSS files. [#21397](https://github.com/morluto/rea/pull/21397). Thanks @2SinceJuly.
 
 - Skip CSS namespace identifiers when checking asset links. [#21474](https://github.com/morluto/rea/pull/21474). Thanks @ShuaixinHuang.
+
+- Ignore URLs used only in CSS feature tests during resource verification. [#21575](https://github.com/morluto/rea/pull/21575). Thanks @ShuaixinHuang.
 
 - Use portable CI for Lua bytecode changes and select macOS when affected tests need it.
 
@@ -175,6 +197,8 @@
 - Match alternate-language tags case-insensitively when verifying website links. [#21494](https://github.com/morluto/rea/pull/21494). Thanks @2SinceJuly.
 
 - Verify local asset links inside SVG style attributes. [#21396](https://github.com/morluto/rea/pull/21396). Thanks @2SinceJuly.
+
+- Match website HTML and Markdown responses to the media parameters in the Accept header. [#21566](https://github.com/morluto/rea/pull/21566). Thanks @XiaoBinGan.
 
 - Check local asset links in inline HTML styles. [#21463](https://github.com/morluto/rea/pull/21463). Thanks @2SinceJuly.
 
@@ -430,6 +454,8 @@
 
 - Report truncated devicetree headers and blobs with their available and required byte counts. [#20929](https://github.com/morluto/rea/pull/20929). Thanks @2SinceJuly.
 
+- Report an ISO 9660 image cut after the CD001 identifier before its version byte as truncated. [#21576](https://github.com/morluto/rea/pull/21576). Thanks @XiaoBinGan.
+
 - Report available and required byte counts when a PE overlay section or its declared headers extend past the file. [#21173](https://github.com/morluto/rea/pull/21173). Thanks @2SinceJuly.
 
 - Report the available and required byte counts when Android sparse headers, chunk tables, or chunks are truncated. [#21134](https://github.com/morluto/rea/pull/21134). Thanks @2SinceJuly.
@@ -455,6 +481,8 @@
 - Keep published pages in the sitemap when a template contains draft metadata, and share the active head indexing policy with verification. [#21073](https://github.com/morluto/rea/pull/21073). Thanks @ShuaixinHuang.
 
 - Refuse website publication when its generated sitemap or example ZIP would overwrite an authored file. [#21467](https://github.com/morluto/rea/pull/21467). Thanks @ShuaixinHuang.
+
+- Report invalid UTF-8 filenames in the website example ZIP during verification. [#21569](https://github.com/morluto/rea/pull/21569). Thanks @2SinceJuly.
 
 - Report OpenJDK 8 native thread creation failures as retryable capacity errors. [#20885](https://github.com/morluto/rea/pull/20885). Thanks @mvanhorn.
 
@@ -490,11 +518,17 @@
 
 - Reject duplicate copyable section IDs before writing a guide or its Markdown export. [#21525](https://github.com/morluto/rea/pull/21525). Thanks @ShuaixinHuang.
 
+- Catch Markdown download collisions before scaffolding a reading page or exporting its Markdown. [#21571](https://github.com/morluto/rea/pull/21571). Thanks @ShuaixinHuang.
+
 - Translate live website text and labels after HTML exits SVG or MathML content.
+
+- Include visible heading image alternatives and line breaks in guide contents and copy-link labels. [#21565](https://github.com/morluto/rea/pull/21565). Thanks @XiaoBinGan.
 
 - Preserve pipes in evidence tables in published Markdown and copied website sections. [#21204](https://github.com/morluto/rea/pull/21204). Thanks @2SinceJuly.
 
 - Keep leading greater-than signs literal in exported and copied Markdown prose. [#21527](https://github.com/morluto/rea/pull/21527). Thanks @2SinceJuly.
+
+- Keep hash-prefixed paragraphs literal in exported and copied Markdown. [#21574](https://github.com/morluto/rea/pull/21574). Thanks @ShuaixinHuang.
 
 - Preserve Windows paths in exported Markdown and copied guide sections. [#21551](https://github.com/morluto/rea/pull/21551). Thanks @ShuaixinHuang.
 
@@ -505,6 +539,8 @@
 - Verify local targets of legacy SVG `xlink:href` references in website HTML and Markdown. [#21221](https://github.com/morluto/rea/pull/21221). Thanks @XiaoBinGan.
 
 - Report a present but empty destination on website link elements. [#21536](https://github.com/morluto/rea/pull/21536). Thanks @XiaoBinGan.
+
+- Ignore Markdown links and images written as literal text inside HTML text elements. [#21561](https://github.com/morluto/rea/pull/21561). Thanks @2SinceJuly.
 
 - Report missing same-document SVG use targets during website verification. [#21470](https://github.com/morluto/rea/pull/21470). Thanks @ShuaixinHuang.
 
@@ -524,6 +560,8 @@
 
 - Publish translated website pages when authored HTML uses valid unquoted attributes. [#21061](https://github.com/morluto/rea/pull/21061). Thanks @XiaoBinGan.
 
+- Localize resource paths on elements with data-language and keep language selection scoped to the picker. [#21572](https://github.com/morluto/rea/pull/21572). Thanks @ShuaixinHuang.
+
 - Reject duplicate translation keys before refreshing any catalog, including obsolete entries. [#21524](https://github.com/morluto/rea/pull/21524). Thanks @ShuaixinHuang.
 
 - Publish sharing metadata on website pages with an implied HTML head, including pages where body text ends the head. [#21151](https://github.com/morluto/rea/pull/21151). Thanks @XiaoBinGan.
@@ -533,6 +571,8 @@
 - Keep authored HTML templates out of website translation requirements, including messages from scripts inside templates. [#21109](https://github.com/morluto/rea/pull/21109). Thanks @XiaoBinGan.
 
 - Find translated runtime labels in nested website asset scripts. [#21523](https://github.com/morluto/rea/pull/21523). Thanks @ShuaixinHuang.
+
+- Allow runtime translation labels to include literal examples of translation calls. [#21570](https://github.com/morluto/rea/pull/21570). Thanks @ShuaixinHuang.
 
 - Check translation completeness for JavaScript modules loaded by website pages. [#21552](https://github.com/morluto/rea/pull/21552). Thanks @ShuaixinHuang.
 

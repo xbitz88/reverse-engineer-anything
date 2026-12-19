@@ -47,7 +47,7 @@ OPTGROUP_SCOPE_BOUNDARIES = frozenset((
     "applet", "caption", "datalist", "html", "marquee", "object", "select", "table", "td", "th", "template",
 ))
 OPTION_SCOPE_BOUNDARIES = OPTGROUP_SCOPE_BOUNDARIES | {"optgroup"}
-ATTRIBUTES = {"alt", "aria-label", "aria-description", "title", "placeholder"}
+ATTRIBUTES = {"alt", "aria-label", "aria-description", "aria-valuetext", "aria-roledescription", "title", "placeholder"}
 PLACEHOLDER = re.compile(r"\{([a-zA-Z][a-zA-Z0-9_]*)\}")
 LITERALS = {"REA", "Reverse Engineer Anything", "REA · Reverse Engineer Anything", "GitHub", "Discord", "FAQ", "MCP", "CLI", "CSV", "JSON", "HTML", "CSS", "JavaScript", "Electron", "Hopper", "Ghidra", "IDA", "Windows", "Linux", "macOS", "Notion", "DX-Ball", "TH04", "TH08", "TH095", "Aegis", "SHA-1", "HMAC", "Node.js", "Windows PowerShell", "macOS · Homebrew", "npm", "npx", "DOS", "PC-98"}
 FALLBACK_NOTICE = "Translation is being updated. Read this page in English for now."
@@ -599,8 +599,8 @@ def runtime_units(root):
             continue
         source = path.read_text(encoding="utf-8")
         call_start = r"\bt\s*\("
-        calls = list(re.finditer(call_start + r'\s*("(?:[^"\\]|\\.)*")(?=\s*[,)])', source))
-        if len(calls) != len(re.findall(call_start, source)):
+        calls = list(re.finditer(call_start + r'(?:\s*("(?:[^"\\]|\\.)*")(?=\s*[,)]))?', source))
+        if any(call[1] is None for call in calls):
             raise ValueError(f'{path.relative_to(site).as_posix()}: use t("one literal message", namedValues)')
         script = path.relative_to(site).as_posix()
         line = 1
@@ -622,12 +622,16 @@ def read_runtime(root, page=None, *, units=None):
 
 def document_runtime(root, page, document, units):
     site = root / "website/public"
-    scripts = set()
+    paths = {}
     for node in document.nodes:
         if node.tag == "script" and not node.in_template and node.attrs.get("src"):
             reference = local_reference(node.attrs["src"])
             if reference is not None:
-                scripts.add((page.parent / unquote(reference.path)).resolve().relative_to(site.resolve()).as_posix())
+                paths[page.parent / unquote(reference.path)] = None
+    if not paths:
+        return []
+    resolved_site = site.resolve()
+    scripts = {path.resolve().relative_to(resolved_site).as_posix() for path in paths}
     return list(dict.fromkeys(text for script, text, _, _ in units if script in scripts))
 
 
@@ -908,6 +912,18 @@ def replace_language_markup(source, root, relative, code, available, suggestions
     return apply_edits(source, edits)
 
 
+def is_language_choice(node):
+    """Only links inside the language picker already have edition-specific targets."""
+    if node.tag != "a" or "data-language" not in node.attrs:
+        return False
+    parent = node.parent
+    while parent:
+        if parent.tag == "details" and "language-picker" in (parent.attrs.get("class") or "").split():
+            return True
+        parent = parent.parent
+    return False
+
+
 def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, available=(), figures=()):
     """Rewrite start tags against the output route without changing adjacent markup."""
     from website import head_meta_keys, link_relations, page_url
@@ -921,7 +937,7 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
     for node in Document(source, track_attribute_spans=True).nodes:
         if node.in_template:
             continue
-        if "data-language" in node.attrs:
+        if is_language_choice(node):
             continue
         if node.tag == "html":
             if metadata is None:

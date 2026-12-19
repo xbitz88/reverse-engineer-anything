@@ -25,6 +25,7 @@ from website_references import (
     reference_attributes,
     refresh_references,
     split_reference,
+    srcset_attribute,
     srcset_references,
     svg_css_references,
     svg_reference_attributes,
@@ -251,8 +252,10 @@ class HtmlReferences(PageMetadata):
         uses_src = tag in {"img", "script", "video", "audio", "source", "track", "embed", "iframe", "frame"} or (
             tag == "input" and (attributes.get("type") or "").lower() == "image"
         )
+        candidate_attribute = srcset_attribute(tag, attributes)
         for attribute, applies in (
             ("src", uses_src),
+            (candidate_attribute, candidate_attribute is not None),
             ("href", tag == "link"),
             ("poster", tag == "video"),
             ("data", tag == "object"),
@@ -386,6 +389,8 @@ def check_search_metadata(site, pages, unreadable=(), *, resolve_target=None):
         if page.alternates:
             if page.alternates.get(page_language) != url:
                 errors.append(f"{label}: hreflang must include its own canonical")
+            if "x-default" in page.alternates and page.alternates["x-default"] != page.alternates.get("en"):
+                errors.append(f"{label}: hreflang x-default must match the English edition")
             for language, target in page.alternates.items():
                 try:
                     parsed = split_reference(target)
@@ -655,7 +660,7 @@ def check_example_archive(site):
             for name, original in expected.items():
                 try:
                     archived = archive.read(name)
-                except (DeflateError, EOFError, OSError) as error:
+                except (DeflateError, EOFError, OSError, UnicodeDecodeError) as error:
                     archived = None
                     errors.append(f"Notes example ZIP cannot be read: {name}: {error}")
                 except (BadZipFile, RuntimeError) as error:
@@ -672,7 +677,7 @@ def check_example_archive(site):
                     if archived is not None and archived != current:
                         errors.append(f"Notes example ZIP has stale source: {name}")
             return errors
-    except (BadZipFile, RuntimeError, OSError) as error:
+    except (BadZipFile, RuntimeError, OSError, UnicodeDecodeError) as error:
         return [f"Notes example ZIP cannot be read: {error}"]
 
 
