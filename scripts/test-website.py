@@ -1115,11 +1115,12 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
         primary = [{"sha": "first", "author": a}, {"sha": "second", "author": c}]
         commits = subprocess.CompletedProcess([], 0, stdout="\n".join(map(json.dumps, primary)))
 
-        def page(sha, authors):
+        def page(sha, authors, has_next):
             commit = {"oid": sha, "authors": {"totalCount": len(authors), "nodes": [{"user": p} for p in authors]}}
-            return {"data": {"repository": {"object": {"history": {"nodes": [commit]}}}}}
+            history = {"pageInfo": {"hasNextPage": has_next}, "nodes": [commit]}
+            return {"data": {"repository": {"object": {"history": history}}}}
 
-        pages = [page("first", [a, b]), page("second", [None, b])]
+        pages = [page("first", [a, b], True), page("second", [None, b], False)]
         with patch.object(WEBSITE, "github_json", side_effect=[{"object": {"sha": revision}}, pages]), \
                 patch.object(WEBSITE.subprocess, "run", return_value=commits):
             data = WEBSITE.collect_contributors()
@@ -1127,9 +1128,9 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
         self.assertEqual({p["id"]: p["commits"] for p in data["contributors"]}, {
             a["id"]: 1, b["id"]: 2, c["id"]: 1,
         })
-        with patch.object(WEBSITE, "github_json", side_effect=[{"object": {"sha": revision}}, pages[:1]]), \
+        with patch.object(WEBSITE, "github_json", side_effect=[{"object": {"sha": revision}}, [page("first", [a, b], False)]]), \
                 patch.object(WEBSITE.subprocess, "run", return_value=commits):
-            with self.assertRaisesRegex(ValueError, "Incomplete GitHub commit history"):
+            with self.assertRaisesRegex(ValueError, "^Incomplete GitHub commit history$"):
                 WEBSITE.collect_contributors()
 
     def test_failed_refresh_preserves_the_directory_and_readme_grid(self):
@@ -1157,12 +1158,28 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             self.assertEqual(grid.read_bytes(), b"old grid")
             self.assertEqual(set(snapshot.parent.iterdir()), {snapshot, grid})
 
+    def test_matching_truncated_histories_cannot_replace_contributor_snapshot(self):
+        sha = "a" * 40
+        author = {"id": 1, "login": "main", "type": "User", "html_url": "https://github.com/main",
+                  "avatar_url": "https://avatars.githubusercontent.com/u/1"}
+        commit = json.dumps({"sha": sha, "author": author})
+        authors = {"totalCount": 1, "nodes": [{"user": author}]}
+        history = {"pageInfo": {"hasNextPage": True, "endCursor": "more"},
+                   "nodes": [{"oid": sha, "authors": authors}]}
+        page = {"data": {"repository": {"object": {"history": history}}}}
+        with (
+            patch.object(WEBSITE, "github_json", side_effect=[{"object": {"sha": sha}}, [page]]),
+            patch.object(WEBSITE.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, commit)),
+            self.assertRaisesRegex(ValueError, "Incomplete GitHub commit history"),
+        ):
+            WEBSITE.collect_contributors()
+
     def test_partial_graphql_errors_cannot_silently_drop_coauthors(self):
         sha = "a" * 40
         author = {"id": 1, "login": "main", "type": "User", "html_url": "https://github.com/main",
                   "avatar_url": "https://avatars.githubusercontent.com/u/1"}
         authors = {"totalCount": 2, "nodes": [{"user": author}, {"user": None}]}
-        history = {"nodes": [{"oid": sha, "authors": authors}]}
+        history = {"pageInfo": {"hasNextPage": False}, "nodes": [{"oid": sha, "authors": authors}]}
         page = {"data": {"repository": {"object": {"history": history}}}}
         commit = json.dumps({"sha": sha, "author": author})
         with (
@@ -1187,7 +1204,7 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
         sha = "a" * 40
         person = {"id": 1, "login": "author", "type": "User", "html_url": "https://github.com/author",
                   "avatar_url": "https://avatars.githubusercontent.com/u/1?label=雪"}
-        history = {"nodes": [{"oid": sha, "authors": {"totalCount": 1, "nodes": [{"user": person}]}}]}
+        history = {"pageInfo": {"hasNextPage": False}, "nodes": [{"oid": sha, "authors": {"totalCount": 1, "nodes": [{"user": person}]}}]}
         responses = iter([{"object": {"sha": sha}}, {"sha": sha, "author": person},
                           [{"data": {"repository": {"object": {"history": history}}}}]])
         run = subprocess.run
@@ -1362,6 +1379,19 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             WEBSITE.sync_pages(root)
             for name in ("First", "Second"):
                 self.assertIn(f"Updated {name}", (site / f"{name}.html").read_text())
+
+    def test_new_page_rejects_generated_translation_routes_before_writing(self):
+        with website_project("public", "templates") as root:
+            site = root / "website/public"
+            with patch.object(website_i18n, "languages", return_value=[
+                {"code": "en", "name": "English", "dir": "ltr", "readme": "README.md"},
+                {"code": "fr", "name": "French", "dir": "ltr", "readme": "README.fr.md"},
+            ]):
+                with self.assertRaisesRegex(ValueError, "translation"):
+                    WEBSITE.new_page(root, "fr/guides", "Guide", "Example")
+                self.assertFalse((site / "fr").exists())
+                page = WEBSITE.new_page(root, "blog/fr", "Guide", "Example")
+                self.assertTrue(page.is_file())
 
     def test_new_pages_cannot_occupy_generated_redirect_directories(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -2718,6 +2748,27 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 keys = required_messages(root, page, [])
             self.assertEqual(keys, {("page:index.html", "Guide"), ("runtime", "Next"), ("runtime", "Previous")})
             self.assertEqual(parse.call_count, 1)
+
+    def test_form_targets_follow_localized_pages_and_link_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            page = root / "website/public/index.html"
+            page.parent.mkdir(parents=True)
+            (page.parent / "results").mkdir()
+            source = ('<form action="results/?q=a#hit"><button formaction="export">Save</button>'
+                      '<input type="submit" formaction="https://example.org/send"></form>'
+                      '<div action="ignored"></div><form action=""></form>')
+            page.write_text(source)
+            output = website_i18n.rewrite_edition_tags(root, page, source, {"code": "fr"},
+                                                       available={"results/index.html"})
+            self.assertIn('action="results/?q=a#hit"', output)
+            self.assertIn('formaction="../export"', output)
+            self.assertIn('action=""', output)
+            self.assertIn("https://example.org/send", AUDIT.external_links(root).links)
+            errors = VERIFY.check_site(page.parent)[3]
+            self.assertIn("index.html: missing local target: export", errors)
+            self.assertIn("index.html: missing local target: results/?q=a#hit", errors)
+            self.assertFalse(any("ignored" in error for error in errors))
 
     def test_video_posters_share_asset_resolution_and_translation_checks(self):
         with tempfile.TemporaryDirectory() as directory:
