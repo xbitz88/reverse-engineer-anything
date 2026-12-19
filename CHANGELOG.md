@@ -56,6 +56,8 @@
 
 - Report a .NET bundle cut before or inside its bundle ID as truncated with the missing byte extent.
 
+- Report a systemd journal cut inside its eight-byte `LPKSHHRH` signature as truncated with its available and required byte counts. Thanks @Plastic-time.
+
 - Report Game Boy ROMs with a recognized logo and an incomplete header as truncated. [#21373](https://github.com/morluto/rea/pull/21373). Thanks @XiaoBinGan.
 
 - Report IL2CPP metadata that ends inside its four-byte magic as truncated. Thanks @Plastic-time.
@@ -136,6 +138,8 @@
 
 - Translate website list items when their optional closing tags are omitted. [#21356](https://github.com/morluto/rea/pull/21356). Thanks @XiaoBinGan.
 
+- Report a WebAssembly module cut inside its header as truncated in `inspect_rust_binary`, with the header field and its available and required bytes. Thanks @Plastic-time.
+
 - Require a translated page’s English hreflang link to point to its own route. [#21595](https://github.com/morluto/rea/pull/21595). Thanks @2SinceJuly.
 
 - Reject new website pages whose routes are already generated for a translation. [#21468](https://github.com/morluto/rea/pull/21468). Thanks @ShuaixinHuang.
@@ -169,6 +173,8 @@
 - Use image alternatives when publishing breadcrumb names for search engines. [#21629](https://github.com/morluto/rea/pull/21629). Thanks @ShuaixinHuang.
 
 - Preserve breadcrumb links and labels when authored HTML uses self-closing paragraph or link tags. [#21374](https://github.com/morluto/rea/pull/21374). Thanks @XiaoBinGan.
+
+- Report an encrypted WeChat mini-program package that ends just before the last byte of its `V1MMWX` magic as truncated. Thanks @Plastic-time.
 
 - Protect authored favicon and social image paths from generated website output. [#21544](https://github.com/morluto/rea/pull/21544). Thanks @ShuaixinHuang.
 
@@ -218,11 +224,15 @@
 
 - Leave the current page’s disclosures closed when a fragment link opens a new tab. [#21461](https://github.com/morluto/rea/pull/21461). Thanks @2SinceJuly.
 
+- Report a romfs image cut inside its eight-byte `-rom1fs-` magic as truncated with its available and required byte counts. Thanks @Plastic-time.
+
 - Reject a qualified npm package whose release channel disagrees with its version before preparing publication.
 
 - Keep the website theme switch usable when label translations fail to load.
 
 - Keep the website theme switch usable when a page has no theme-color metadata. [#21501](https://github.com/morluto/rea/pull/21501). Thanks @XiaoBinGan.
+
+- Recognize an Android vbmeta image cut inside its four-byte `AVB0` magic and report its header as truncated with the available and required byte counts. Thanks @Plastic-time.
 
 - Dismiss the website's language suggestion when another tab saves a choice and restore focus when needed. [#21433](https://github.com/morluto/rea/pull/21433). Thanks @2SinceJuly.
 
@@ -235,6 +245,8 @@
 - Preserve link and image titles that end in a backslash in Markdown exports. [#21497](https://github.com/morluto/rea/pull/21497). Thanks @ShuaixinHuang.
 
 - Keep contributor search usable while translated result counts load or when translation fails.
+
+- Report a Hermes bytecode file cut inside its eight-byte magic as a truncated header. Thanks @Plastic-time.
 
 - Preserve literal image descriptions in the page and section Markdown exports. [#21473](https://github.com/morluto/rea/pull/21473). Thanks @ShuaixinHuang.
 

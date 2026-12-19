@@ -225,10 +225,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     (fileSize < UNITYFS_SIGNATURE.length && hasUnityFsHeaderPrefix(prefix))
       ? { state: "recognized", format: "unityfs" }
       : undefined,
-  when(
-    "wxapkg",
-    (prefix) => hasWxapkgEncryptedMagic(prefix) || hasWxapkgMagic(prefix),
-  ),
+  ({ prefix, fileSize }) =>
+    hasWxapkgEncryptedMagic(prefix, fileSize) || hasWxapkgMagic(prefix)
+      ? { state: "recognized", format: "wxapkg" }
+      : undefined,
   ({ prefix, fileSize }) =>
     hasImage4Prefix(prefix) ||
     image4TruncatedMagicPrefix(prefix, fileSize) !== undefined
@@ -239,7 +239,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
       ? { state: "recognized", format: "apple-pef" }
       : undefined,
   when("mql-program", hasMqlProgramMagic),
-  when("romfs", hasRomfsMagic),
+  ({ prefix, fileSize }) =>
+    hasRomfsMagic(prefix, fileSize)
+      ? { state: "recognized", format: "romfs" }
+      : undefined,
   ({ prefix }) => {
     const reason = tarHeaderRefusal(prefix);
     return reason === undefined
@@ -297,7 +300,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     hasTruncatedAndroidDtboMagic(prefix, fileSize)
       ? { state: "recognized", format: "android-dtbo" }
       : undefined,
-  when("android-vbmeta", hasAndroidVbmetaMagic),
+  ({ prefix, fileSize }) =>
+    hasAndroidVbmetaMagic(prefix, fileSize)
+      ? { state: "recognized", format: "android-vbmeta" }
+      : undefined,
   whenClaimed("android-ota-payload", recognizeAndroidOtaPayload),
   whenClaimed("ubi-image", recognizeUbiImage),
   whenClaimed("android-sparse-image", recognizeAndroidSparseImage),
@@ -369,7 +375,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
       ? { state: "recognized", format: "swf" }
       : undefined,
   when("ntfs-mft", hasMftFileRecordHeader),
-  when("systemd-journal", hasSystemdJournalHeader),
+  ({ prefix, fileSize }) =>
+    hasSystemdJournalHeader(prefix, fileSize)
+      ? { state: "recognized", format: "systemd-journal" }
+      : undefined,
   ({ prefix, fileSize }) =>
     hasAuditdLogRecord(prefix) ||
     (prefix.length >= fileSize && isTruncatedAuditdRecordHeader(prefix))
@@ -387,7 +396,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
   },
   when("evtx", hasEvtxHeader),
   when("sqlite", hasSqliteHeader),
-  when("hermes-bytecode", hasHermesBytecodeHeader),
+  ({ prefix, fileSize }) =>
+    hasHermesBytecodeHeader(prefix, fileSize)
+      ? { state: "recognized", format: "hermes-bytecode" }
+      : undefined,
   when("windows-shortcut", hasWindowsShortcutHeader),
   when("deb", hasDebPackageHeader),
   when("ar", (prefix) => arArchiveKind(prefix) !== undefined),
