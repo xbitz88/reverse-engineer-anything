@@ -739,6 +739,23 @@ class WebsiteSearchChecks(unittest.TestCase):
                 self.assertEqual(target.read_bytes(), b"authored")
                 self.assertEqual(stylesheet.read_text(), "a { color: red; }")
 
+    def test_redirects_reject_a_draft_destination_before_writing_aliases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            for target, _ in PREPARE.REDIRECT_ROUTES.values():
+                page = site / target / "index.html"
+                page.parent.mkdir(parents=True)
+                page.write_text("<html><head></head></html>")
+            page.write_text('<html><head><meta name="robots" content="noindex, follow"></head></html>')
+            with self.assertRaisesRegex(ValueError, "noindex"):
+                PREPARE.prepare_redirects(site)
+            self.assertFalse((site / "_redirects").exists())
+            for alias in PREPARE.REDIRECT_ROUTES:
+                self.assertFalse((site / alias).exists())
+            page.write_text('<html><head><template><meta name="robots" content="noindex"></template></head></html>')
+            PREPARE.prepare_redirects(site)
+            self.assertTrue((site / "_redirects").is_file())
+
     def test_late_redirect_failure_leaves_no_partial_aliases(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -954,6 +971,40 @@ class WebsiteSearchChecks(unittest.TestCase):
             self.assertEqual(urls, {"https://rea.tools/guide.html"})
             self.assertFalse(any("sitemap.xml:" in error for error in errors))
 
+    def test_publish_scans_html_once_and_keeps_sitemap_only_pages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "assets").mkdir()
+            (site / "assets/styles.css").write_text("body { color: black; }")
+            pages = {
+                "index.html": "<main>Home</main>",
+                "empty.html": "<main hidden>Hidden</main>",
+                "examples/notes-web/index.html": "<main>Fixture</main>",
+                "draft.html": '<meta name="robots" content="noindex"><main>Draft</main>',
+            }
+            for name, source in pages.items():
+                path = site / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(source)
+            read_text = Path.read_text
+            with (
+                patch.object(PREPARE, "prepare_search_images"),
+                patch.object(PREPARE, "prepare_redirects"),
+                patch.object(PREPARE, "prepare_images"),
+                patch.object(PREPARE, "prepare_notes_example"),
+                patch.object(PREPARE, "prepare_discovery"),
+                patch.object(Path, "read_text", autospec=True, side_effect=read_text) as reads,
+            ):
+                PREPARE.prepare_assets(site)
+            html = [call.args[0] for call in reads.call_args_list if call.args[0].suffix == ".html"]
+            self.assertCountEqual(html, [site / name for name in pages])
+            sitemap = ET.parse(site / "sitemap.xml")
+            self.assertEqual(
+                [node.text for node in sitemap.findall(".//{*}loc")],
+                ["https://rea.tools/empty.html", "https://rea.tools/examples/notes-web/", "https://rea.tools/"],
+            )
+            self.assertEqual(list(site.rglob("*.md")), [site / "index.md"])
+
     def test_sitemap_tracks_added_moved_removed_and_nonindexable_pages(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -1055,6 +1106,27 @@ class WebsiteSearchChecks(unittest.TestCase):
 
 
 class WebsiteMaintenanceChecks(unittest.TestCase):
+    def test_form_owners_and_suggestion_lists_require_the_right_element(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<button form="panel">Save</button><input list="panel"><div id="panel"></div>'
+                '<input form="editor" list="choices"><form id="editor"></form><datalist id="choices"></datalist>'
+                '<textarea form="gone"></textarea><div form="ignored"></div>'
+                '<input form="foreign-form" list="foreign-list">'
+                '<svg><form id="foreign-form"/><datalist id="foreign-list"/>'
+                '<input form="ignored-svg-owner" list="ignored-svg-list"/>'
+                '<foreignObject><form id="html-form"></form><datalist id="html-list"></datalist></foreignObject>'
+                '</svg><input form="html-form" list="html-list">')
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([error for error in errors if "form association" in error], [
+                "index.html: form association button[form] requires a form: panel",
+                "index.html: form association input[list] requires a datalist: panel",
+                "index.html: missing form association textarea[form]: gone",
+                "index.html: form association input[form] requires a form: foreign-form",
+                "index.html: form association input[list] requires a datalist: foreign-list",
+            ])
+
     """Exercise contributor edits and the static preview through real consumers."""
 
     def test_home_navigation_starts_closed(self):
@@ -1791,6 +1863,25 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
         self.assertCountEqual([call.args[0] for call in probe.call_args_list], [
             "https://example.test/palette.css", "https://example.test/actual.svg",
         ])
+
+    def test_guide_search_must_resolve_to_the_current_edition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "zh-CN/guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            (site / "guide-search.json").write_text("[]")
+            (site / "zh-CN/guide-search.json").write_text("[]")
+            for href, valid in (("../../guide-search.json?v=1", True), ("../../../guide-search.json", False),
+                                ("missing.json", False), ("", False)):
+                with self.subTest(href=href):
+                    page.write_text(f'<html lang="zh-cn"><head><meta name="guide-search" content="{href}">'
+                                    '</head><body><main>Guide</main></body></html>')
+                    errors = VERIFY.check_site(site)[3]
+                    issues = [error for error in errors if "guide-search" in error]
+                    self.assertEqual(bool(issues), not valid, issues)
+            (site / "zh-CN/guide-search.json").unlink()
+            page.write_text('<html lang="zh-CN"><head><meta name="guide-search" content="../../guide-search.json"></head></html>')
+            self.assertTrue(any("guide-search" in e for e in VERIFY.check_site(site)[3]))
 
     def test_blank_video_posters_are_not_current_page_references(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -3216,6 +3307,24 @@ class WebsiteTranslationChecks(unittest.TestCase):
             self.assertEqual(paths.count(site), 1)
             page.write_text('<script src="assets/toolbar.js"></script>')
             self.assertEqual(read_runtime(root, page), ["Reset"])
+
+    def test_absolute_site_scripts_contribute_runtime_translation_requirements(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            assets = site / "assets"
+            assets.mkdir(parents=True)
+            (assets / "player controls.js").write_text('t("Pause");')
+            (assets / "other.js").write_text('t("Other");')
+            page = site / "guide/index.html"
+            page.parent.mkdir()
+            page.write_text(
+                '<script src="https://rea.tools/assets/player%20controls.js?v=2#start"></script>'
+                '<script src="https://rea.tools.example.org/assets/other.js"></script>'
+                '<template><script src="https://rea.tools/assets/other.js"></script></template>'
+            )
+            self.assertEqual(read_runtime(root, page), ["Pause"])
+            self.assertEqual(required_messages(root, page, []), {("runtime", "Pause")})
 
     def test_runtime_discovery_reuses_the_readiness_document(self):
         with tempfile.TemporaryDirectory() as directory:

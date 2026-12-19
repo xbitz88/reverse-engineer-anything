@@ -44,6 +44,8 @@
 
 - Report Android DTBO files cut before the final signature byte as truncated. [#21577](https://github.com/morluto/rea/pull/21577). Thanks @XiaoBinGan.
 
+- Report Vulkan pipeline cache files cut one byte before the complete signature as truncated. [#21609](https://github.com/morluto/rea/pull/21609). Thanks @XiaoBinGan.
+
 - Report a Rust dependency section cut inside its zlib stream as truncated. [#21503](https://github.com/morluto/rea/pull/21503). Thanks @XiaoBinGan.
 
 - Report a cut ar member header as truncated and keep readable members in the partial inventory.
@@ -73,6 +75,8 @@
 - Translate separate website paragraphs when their optional closing tags are omitted.
 
 - Translate website pages that omit closing head or body tags. [#21465](https://github.com/morluto/rea/pull/21465). Thanks @XiaoBinGan.
+
+- Discover indexable website pages once for both the sitemap and Markdown downloads.
 
 - Resolve each runtime script path once per page when collecting website translation messages. [#21559](https://github.com/morluto/rea/pull/21559). Thanks @ShuaixinHuang.
 
@@ -402,6 +406,8 @@
 
 - Copy regular files directly when preparing the repository skill snapshot for package verification.
 
+- Hash the release archive once per package update check and reuse its digest for repeated npm metadata requests.
+
 - Fetch cache retention scripts and key inputs in one verified request to avoid checkout timeouts.
 
 - Reuse authored page text and prose spans when preparing every website language edition.
@@ -573,6 +579,8 @@
 - Translate live website text and labels after HTML exits SVG or MathML content.
 
 - Include visible heading image alternatives and line breaks in guide contents and copy-link labels. [#21565](https://github.com/morluto/rea/pull/21565). Thanks @XiaoBinGan.
+
+- Keep copy-link controls out of guide heading names and preserve authored accessible labels. [#21612](https://github.com/morluto/rea/pull/21612). Thanks @XiaoBinGan.
 
 - Preserve pipes in evidence tables in published Markdown and copied website sections. [#21204](https://github.com/morluto/rea/pull/21204). Thanks @2SinceJuly.
 

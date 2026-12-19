@@ -256,6 +256,27 @@ class WebsiteLinkTransportChecks(unittest.TestCase):
                 "reason": "GitHub UI route; check in a browser",
             })
 
+    def test_github_feature_collection_and_org_routes_skip_repository_lookup(self):
+        for value in (
+            "https://github.com/features/actions",
+            "https://github.com/features/copilot?ref=home",
+            "https://github.com/orgs/github",
+            "https://github.com/collections/devops-tools",
+            "https://github.com/enterprise/advanced-security",
+        ):
+            with self.subTest(value=value), patch.object(
+                AUDIT, "github_api", side_effect=AssertionError("Unexpected repository lookup")
+            ) as lookup:
+                report = AUDIT.probe_url(value)
+            lookup.assert_not_called()
+            self.assertEqual(report, {
+                "status": "unknown",
+                "reason": "GitHub UI route; check in a browser",
+            })
+        with patch.object(AUDIT, "github_api", return_value={}) as lookup:
+            self.assertEqual(AUDIT.probe_url("https://github.com/morluto/rea")["status"], "ok")
+        lookup.assert_called_once_with("repos/morluto/rea")
+
     def test_repository_urls_keep_the_repository_lookup(self):
         sha = "a" * 40
         for value, endpoint in (
@@ -302,6 +323,20 @@ class WebsiteLinkTransportChecks(unittest.TestCase):
                     self.assertEqual(AUDIT.probe_url(f"{base}/{sha}")["status"], "broken")
                     self.assertEqual(AUDIT.probe_url(url + "/")["status"], "broken")
                     lookup.assert_not_called()
+
+    def test_github_tree_routes_require_a_directory(self):
+        sha = "a" * 40
+        base = f"https://github.com/example/project/tree/{sha}"
+        for path, response, status in (
+            ("", [], "ok"),
+            ("/docs", [{"type": "file"}], "ok"),
+            ("/docs/guide.md", {"type": "file"}, "broken"),
+        ):
+            with self.subTest(path=path), patch.object(AUDIT, "github_api", return_value=response):
+                report = AUDIT.probe_url(base + path)
+                self.assertEqual(report["status"], status)
+                if status == "broken":
+                    self.assertEqual(report["reason"], "GitHub tree URL points to a file")
 
     def test_github_blob_routes_require_a_file_target(self):
         sha = "a" * 40

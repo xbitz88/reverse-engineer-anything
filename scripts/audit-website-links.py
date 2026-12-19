@@ -101,7 +101,9 @@ def github_target(url):
         raise InvalidLink("Raw GitHub URL needs a repository, ref, and file path")
     if len(parts) < 2:
         return None
-    if not raw_host and len(parts) == 2 and parts[0] in {"apps", "marketplace", "sponsors", "topics"}:
+    if not raw_host and len(parts) == 2 and parts[0] in {
+        "apps", "collections", "enterprise", "features", "marketplace", "orgs", "sponsors", "topics",
+    }:
         return None
     repo = f"repos/{quote(parts[0], safe='')}/{quote(parts[1], safe='')}"
     if raw_parts is not None:
@@ -185,6 +187,8 @@ def probe_url(value):
                         return dict(result, status="unknown", reason="Unexpected GitHub Contents response")
                 if isinstance(data, dict) and (data.get("type") == "submodule" or data.get("submodule_git_url")):
                     return dict(result, status="broken", reason=f"{label} points to a submodule")
+                if target.source_route == "tree" and isinstance(data, dict) and data.get("type") == "file":
+                    return dict(result, status="broken", reason=f"{label} points to a file")
             if target.release_asset is not None:
                 assets = data.get("assets") if isinstance(data, dict) else None
                 if not isinstance(assets, list):
