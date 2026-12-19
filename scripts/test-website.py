@@ -225,6 +225,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
             f"repos/example/project/contents/vendor/library?ref={ref}": {
                 "type": "file", "submodule_git_url": "https://github.com/example/library.git",
             },
+            f"repos/example/project/contents/vendor/typed-library?ref={ref}": {"type": "submodule"},
             "repos/example/project/git/matching-refs/heads/releases": [{"ref": "refs/heads/releases"}],
             "repos/example/project/git/matching-refs/tags/releases": [],
             "repos/example/project/contents/download/packages/tool.zip?ref=releases": {"type": "file"},
@@ -233,8 +234,6 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
         cases = (
             (f"https://raw.githubusercontent.com/example/project/{ref}/scripts", "broken"),
             (f"https://github.com/example/project/tree/{ref}/scripts", "ok"),
-            (f"https://raw.githubusercontent.com/example/project/{ref}/vendor/library", "broken"),
-            (f"https://github.com/example/project/tree/{ref}/vendor/library", "ok"),
             ("https://raw.githubusercontent.com/example/project/releases/download/packages/tool.zip", "ok"),
             ("https://github.com/example/project/releases/download/v1/tool.zip", "ok"),
             ("https://github.com/example/project/releases/download/v1/missing.zip", "broken"),
@@ -244,6 +243,20 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
             for url, expected in cases:
                 with self.subTest(url=url):
                     self.assertEqual(audit_fixture_url(url)["status"], expected)
+            source_routes = (
+                (f"https://github.com/example/project/blob/{ref}/", "GitHub blob URL"),
+                (f"https://github.com/example/project/tree/{ref}/", "GitHub tree URL"),
+                (f"https://github.com/example/project/raw/{ref}/", "Raw GitHub URL"),
+                (f"https://raw.githubusercontent.com/example/project/{ref}/", "Raw GitHub URL"),
+            )
+            for prefix, label in source_routes:
+                for name in ("library", "typed-library"):
+                    url = prefix + "vendor/" + name
+                    with self.subTest(url=url):
+                        report = audit_fixture_url(url)
+                        self.assertEqual(report["status"], "broken")
+                        self.assertEqual(report["reason"], f"{label} points to a submodule")
+
 
     def test_audit_closes_http_error_responses(self):
         url = "https://example.org/guide"
@@ -661,8 +674,12 @@ class WebsiteSearchChecks(unittest.TestCase):
             {"@type": "ListItem", "position": 2, "name": "Start here"},
         ])
 
-    def test_generated_images_cannot_replace_authored_files(self):
-        for name in ("favicon.ico", "assets/rea-social-card.png", "assets/share/aegis.png"):
+    def test_generated_images_and_discovery_cannot_replace_authored_files(self):
+        for name in (
+            "favicon.ico", "assets/rea-social-card.png", "assets/share/aegis.png",
+            ".well-known/agent-skills/reverse-engineer-anything.zip",
+            ".well-known/agent-skills/index.json", ".well-known/ai-catalog.json", ".well-known/ard.json",
+        ):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
                 site = Path(directory)
                 target = site / name
@@ -2861,6 +2878,33 @@ class WebsiteTranslationChecks(unittest.TestCase):
                   '<desc data-i18n-skip="">Evidence</desc><text>Results</text></svg>')
         keys = [key for key, _, _ in website_i18n.figure_units(source, "demo.svg")]
         self.assertEqual(keys, [("figure:demo.svg", "Diagram"), ("figure:demo.svg", "Results")])
+
+    def test_localized_svg_images_still_resolve_to_shared_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            figures = root / "website/public/assets/figures"
+            figures.mkdir(parents=True)
+            (figures.parent / "chart one.png").write_bytes(b"shared")
+            source = ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+                      '<image href="../chart%20one.png?v=2&amp;size=3#crop"/>'
+                      '<image xlink:href="../chart%20one.png"/><image href="#local"/>'
+                      '<image href="https://example.org/logo.png"/><image href="/logo.png"/>'
+                      '<g xml:base="https://example.org/"><image href="icon.png"/></g>'
+                      '<feImage href="../chart%20one.png"/><text id="local">Start</text></svg>')
+            (figures / "flow.svg").write_text(source)
+            inventory = [{"code": code} for code in ("en", "de", "fr")]
+            output = root / "website/_site"
+            with (
+                patch.object(website_i18n, "languages", return_value=inventory),
+                patch.object(website_i18n, "extract_catalogs", side_effect=self.inspect_empty_catalogs),
+                patch.object(website_i18n, "checked_catalog", return_value=({}, [])),
+            ):
+                build_translations(root, output)
+            self.assertEqual((output / "assets/figures/flow.svg").read_text(), source)
+            for code in ("de", "fr"):
+                path = output / "assets/localized" / code / "figures/flow.svg"
+                self.assertEqual(path.read_text(), source.replace("../chart", "../../../chart"))
+                self.assertEqual((path.parent / "../../../chart one.png").read_bytes(), b"shared")
 
     def test_figure_parse_is_shared_but_translations_stay_per_edition(self):
         with tempfile.TemporaryDirectory() as directory:
