@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report an Electron executable that ends inside its fuse sentinel as a truncated fuse wire.
+
 - Keep the Aegis demo interactive while translations load and refresh labels on results already displayed. [#21412](https://github.com/morluto/rea/pull/21412). Thanks @XiaoBinGan.
 
 - Report ESP32-family images with a known chip ID and a cut fixed header as truncated. [#21386](https://github.com/morluto/rea/pull/21386). Thanks @XiaoBinGan.
@@ -450,6 +452,8 @@
 
 - Skip portable test report processing after CI setup fails and keep reports from tests that ran.
 
+- Keep changed file names on one line in the CI lane summary while preserving the original paths in structured output. [#21680](https://github.com/morluto/rea/pull/21680). Thanks @XiaoBinGan.
+
 - Require Windows CI for Windows-only tests registered inside ordinary suites and parameterized suites with a proven Windows case. [#21169](https://github.com/morluto/rea/pull/21169), [#21192](https://github.com/morluto/rea/pull/21192). Thanks @XiaoBinGan.
 
 - Identify wxapkg files cut after both header marks and report the available and required header bytes. [#21042](https://github.com/morluto/rea/pull/21042). Thanks @XiaoBinGan.
@@ -459,6 +463,8 @@
 - Report PE files cut inside the declared optional header as truncated, with the available and required bytes. [#21165](https://github.com/morluto/rea/pull/21165). Thanks @XiaoBinGan.
 
 - Report a recognized ESP flash partition table cut inside an entry as truncated, with its offset and byte counts. [#21410](https://github.com/morluto/rea/pull/21410). Thanks @XiaoBinGan.
+
+- Explain how to compare an ESP application's recorded build digest with a supplied ELF before using its symbols. [#21640](https://github.com/morluto/rea/pull/21640). Thanks @Entrpi.
 
 - Recognize Lua bytecode cut after its signature and report the missing version byte with its available and required byte counts. [#21107](https://github.com/morluto/rea/pull/21107). Thanks @XiaoBinGan.
 
