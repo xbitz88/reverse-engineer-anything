@@ -72,6 +72,8 @@
 
 - Report a cut Image4 magic as truncated with the observed and required byte counts. [#21607](https://github.com/morluto/rea/pull/21607). Thanks @XiaoBinGan.
 
+- Report a cut Apple partition-map signature in a disk image as truncated in inventory and target resolution. [#21662](https://github.com/morluto/rea/pull/21662). Thanks @XiaoBinGan.
+
 - Translate separate website paragraphs when their optional closing tags are omitted.
 
 - Translate website pages that omit closing head or body tags. [#21465](https://github.com/morluto/rea/pull/21465). Thanks @XiaoBinGan.
@@ -222,6 +224,8 @@
 
 - Ignore resource URLs used only in CSS media and container conditions. [#21613](https://github.com/morluto/rea/pull/21613). Thanks @XiaoBinGan.
 
+- Check quoted CSS `image()` sources for missing website assets and external links. [#21690](https://github.com/morluto/rea/pull/21690). Thanks @XiaoBinGan.
+
 - Use portable CI for Lua bytecode changes and select macOS when affected tests need it.
 
 - Run container detection and inventory tests when CI checks changes to ZIP and ASAR readers.
@@ -246,6 +250,8 @@
 
 - Match website HTML and Markdown responses to the media parameters in the Accept header. [#21566](https://github.com/morluto/rea/pull/21566). Thanks @XiaoBinGan.
 
+- Skip invalid website Accept ranges with a missing media parameter value before the quality weight. [#21688](https://github.com/morluto/rea/pull/21688). Thanks @2SinceJuly.
+
 - Check local asset links in inline HTML styles. [#21463](https://github.com/morluto/rea/pull/21463). Thanks @2SinceJuly.
 
 - Check the first authored HTML reference attribute when names are duplicated. [#21448](https://github.com/morluto/rea/pull/21448). Thanks @XiaoBinGan.
@@ -255,6 +261,8 @@
 - Match literal percent-encoded website fragment targets before decoding them. [#21382](https://github.com/morluto/rea/pull/21382). Thanks @2SinceJuly.
 
 - Keep the homepage section label and current navigation link in sync for encoded fragment IDs. [#21655](https://github.com/morluto/rea/pull/21655). Thanks @XiaoBinGan.
+
+- Keep focusable headings in the homepage tab order after navigating to them. [#21689](https://github.com/morluto/rea/pull/21689). Thanks @2SinceJuly.
 
 - Report empty website copy-button targets during verification. [#21485](https://github.com/morluto/rea/pull/21485). Thanks @2SinceJuly.
 
@@ -990,6 +998,8 @@
 - Defer PR CI health decisions when pages overlap, while keeping observations with unknown PR numbers visible. [#19947](https://github.com/morluto/rea/pull/19947). Thanks @ShuaixinHuang.
 
 - Keep PR CI health workflow-run pages stable when new runs arrive during a scan.
+
+- Pause GitHub REST reporting when its quota is exhausted and the reset time is unavailable. [#21667](https://github.com/morluto/rea/pull/21667). Thanks @ShuaixinHuang.
 
 - Keep PR CI health reports uncertain when a workflow association supplies a malformed repository ID. [#20612](https://github.com/morluto/rea/issues/20612).
 
