@@ -1,5 +1,8 @@
 import { hasBamlHeader } from "./managed/baml.js";
-import { LABVIEW_RSRC_MAGIC } from "./labview/labviewArtifact.js";
+import {
+  LABVIEW_RSRC_MAGIC,
+  startsWithLabviewRsrcMagic,
+} from "./labview/labviewArtifact.js";
 import type { ArtifactFormatId } from "./artifactGraph.js";
 import {
   ANDROID_BOOT_MAGIC,
@@ -198,10 +201,9 @@ const megaDriveLayout = (
     ? layout
     : undefined;
 };
-const hasLabviewRsrcHeader = (prefix: Buffer): boolean =>
-  prefix.length >= LABVIEW_RSRC_MAGIC.length &&
-  prefix.subarray(0, LABVIEW_RSRC_MAGIC.length).toString("latin1") ===
-    LABVIEW_RSRC_MAGIC;
+const hasLabviewRsrcHeader = (prefix: Buffer, fileSize: number): boolean =>
+  prefix.length >= Math.min(fileSize, LABVIEW_RSRC_MAGIC.length) &&
+  startsWithLabviewRsrcMagic(prefix);
 
 export const ARTIFACT_FORMAT_RECOGNIZERS = [
   ({ prefix, fileSize }) => {
@@ -238,7 +240,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     hasApplePefMagic(prefix) || hasTruncatedApplePefMagic(prefix, fileSize)
       ? { state: "recognized", format: "apple-pef" }
       : undefined,
-  when("mql-program", hasMqlProgramMagic),
+  ({ prefix, fileSize }) =>
+    hasMqlProgramMagic(prefix, fileSize)
+      ? { state: "recognized", format: "mql-program" }
+      : undefined,
   ({ prefix, fileSize }) =>
     hasRomfsMagic(prefix, fileSize)
       ? { state: "recognized", format: "romfs" }
@@ -403,7 +408,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     hasHermesBytecodeHeader(prefix, fileSize)
       ? { state: "recognized", format: "hermes-bytecode" }
       : undefined,
-  when("windows-shortcut", hasWindowsShortcutHeader),
+  ({ prefix, fileSize }) =>
+    hasWindowsShortcutHeader(prefix, fileSize)
+      ? { state: "recognized", format: "windows-shortcut" }
+      : undefined,
   when("deb", hasDebPackageHeader),
   when("ar", (prefix) => arArchiveKind(prefix) !== undefined),
   ({ prefix, fileSize }) =>
@@ -414,7 +422,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     hasEspNvsHeader(prefix, fileSize)
       ? { state: "recognized", format: "esp-nvs" }
       : undefined,
-  when("baml", hasBamlHeader),
+  ({ prefix, fileSize }) =>
+    hasBamlHeader(prefix, fileSize)
+      ? { state: "recognized", format: "baml" }
+      : undefined,
   when("lua-bytecode", hasLuaBytecodeHeader),
   when("python-pyc", (prefix) => {
     const observed = observePythonBytecodePrefix(prefix);
@@ -434,7 +445,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     }
     return { state: "recognized", format: "devicetree" };
   },
-  when("labview-rsrc", hasLabviewRsrcHeader),
+  ({ prefix, fileSize }) =>
+    hasLabviewRsrcHeader(prefix, fileSize)
+      ? { state: "recognized", format: "labview-rsrc" }
+      : undefined,
   when("plist", hasBinaryPlistHeaderPrefix),
   ({ prefix, fileSize }) =>
     megaDriveLayout(prefix, fileSize) === "plain"
