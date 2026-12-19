@@ -8,6 +8,8 @@
 
 - Report a UF2 file cut inside its first 512-byte block after the start magic as truncated.
 
+- Report IL2CPP metadata that ends inside the version 108 header as truncated. [#21452](https://github.com/morluto/rea/pull/21452). Thanks @XiaoBinGan.
+
 - Report Mega Drive SMD dumps cut inside the first block as truncated.
 
 - Report a NIBArchive file whose surviving bytes end before its declared tables as truncated.
@@ -17,6 +19,8 @@
 - Report a .NET bundle cut before or inside its bundle ID as truncated with the missing byte extent.
 
 - Report Game Boy ROMs with a recognized logo and an incomplete header as truncated. [#21373](https://github.com/morluto/rea/pull/21373). Thanks @XiaoBinGan.
+
+- Report a Game Boy Advance ROM with a recognized logo and an incomplete header as truncated. [#21441](https://github.com/morluto/rea/pull/21441). Thanks @XiaoBinGan.
 
 - Report a Hermes bytecode file cut before its version is complete as truncated, with the available and required byte counts. [#21426](https://github.com/morluto/rea/pull/21426). Thanks @XiaoBinGan.
 
@@ -99,6 +103,8 @@
 - Report incomplete final Intel HEX and S-record lines as truncated when they end before the declared byte count.
 
 - Identify auditd logs with a cut first record header and keep complete events when only the final header is cut. [#21429](https://github.com/morluto/rea/pull/21429). Thanks @XiaoBinGan.
+
+- Explain during setup when REA uses a separate tool for deeper analysis of compiled programs. [#21440](https://github.com/morluto/rea/issues/21440). Thanks @Monochrome-debug.
 
 - Resolve responsive image sources and their figure translations on localized website pages. [#21281](https://github.com/morluto/rea/pull/21281). Thanks @XiaoBinGan.
 
