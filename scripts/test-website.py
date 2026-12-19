@@ -671,6 +671,14 @@ class WebsiteSearchChecks(unittest.TestCase):
         self.assertEqual([item["name"] for item in items], ["Home", "Guides", "Quick start"])
         self.assertEqual(items[1]["item"], "https://rea.tools/guides/")
 
+    def test_image_only_breadcrumb_links_retain_their_alternative_names(self):
+        source = ('<p class="breadcrumb"><a href="/"><img alt="Home" src="home.png"></a>'
+                  ' / <a href="../"><img hidden alt="Old"><img alt="Guides"></a>'
+                  ' / <img alt="Setup"><img alt=""></p>')
+        data = PREPARE.breadcrumb_list(source, "https://rea.tools/guides/setup/")
+        self.assertEqual([item["name"] for item in data["itemListElement"]], ["Home", "Guides", "Setup"])
+        self.assertEqual(data["itemListElement"][0]["item"], "https://rea.tools/")
+
     def test_breadcrumb_metadata_follows_visible_inline_labels(self):
         source = ('<p class="breadcrumb"><a href="/decorative"><span aria-hidden="true">Icon</span></a>'
                   '<a href="../">Ho<span>me</span><span hidden>Old</span>'
@@ -773,6 +781,20 @@ class WebsiteSearchChecks(unittest.TestCase):
             self.assertEqual(rules.read_text(), "/old /new 301\n")
             self.assertFalse((site / "showcases").exists())
             self.assertFalse((site / "environments").exists())
+
+    def test_missing_image_content_cannot_silently_skip_search_generation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "index.html"
+            source = ('<html lang="en"><head><meta property="OG:IMAGE">'
+                      '<meta property="og:title" content="Guide"></head><body>Guide</body></html>')
+            page.write_text(source)
+            with self.assertRaisesRegex(ValueError, "index.html.*og:image"):
+                PREPARE.prepare_search_images(site)
+            self.assertEqual(page.read_text(), source)
+            page.write_text("<html><head></head><body>Unlisted</body></html>")
+            PREPARE.prepare_search_images(site)
+            self.assertNotIn("application/ld+json", page.read_text())
 
     def test_mixed_case_sharing_fields_reach_search_and_redirect_pages(self):
         from bs4 import BeautifulSoup
@@ -1651,6 +1673,19 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                     for expected in ("figure.svg: invalid SVG XML", "sitemap.xml: cannot read sitemap",
                                      "missing local target: missing.png", "robots.txt: authored crawl rules are missing"):
                         self.assertTrue(any(expected in error for error in errors), errors)
+
+    def test_duplicate_svg_symbols_are_scoped_to_each_asset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text("<main>Guide</main>")
+            (site / "icons.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="play"/><g id="play"/>'
+                '<use href="#play"/><use href="#missing"/></svg>')
+            (site / "other.svg").write_text('<svg><g id="play"/></svg>')
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([e for e in errors if "duplicate SVG" in e],
+                             ["icons.svg: duplicate SVG ID 'play'"])
+            self.assertIn("icons.svg: missing SVG fragment: #missing", errors)
 
     def test_unreadable_svg_does_not_hide_other_artifact_errors(self):
         with tempfile.TemporaryDirectory() as directory:

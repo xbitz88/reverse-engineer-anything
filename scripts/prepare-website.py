@@ -139,6 +139,8 @@ def breadcrumb_list(source, url):
     for hidden in trail.find_all(inactive):
         if hidden.parent is not None:
             hidden.decompose()
+    for image in trail.find_all("img", alt=True):
+        image.replace_with(image["alt"])
     for line_break in trail.find_all("br"):
         line_break.replace_with(" ")
     links = [
@@ -199,7 +201,7 @@ def prepare_search_images(site):
         end = head.head_end_offset(source)
         if end is None:
             continue
-        fields = {key: attrs["content"] for key, attrs in head.meta_tags if "content" in attrs}
+        fields = {key: attrs.get("content", "") for key, attrs in head.meta_tags}
         if "og:image" not in fields:
             continue
         missing = [
