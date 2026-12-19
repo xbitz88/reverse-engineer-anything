@@ -180,7 +180,7 @@ def prepare_markdown(site):
         for template in soup.find_all("template"):
             if template.parent is not None:
                 template.decompose()
-        main = soup.find("main")
+        main = soup.find("main", hidden=False)
         if main is None:
             continue
         for node in main.find_all(excluded):
@@ -202,6 +202,8 @@ def prepare_markdown(site):
                     destination = urljoin(canonical, node[attribute]).replace(" ", "%20")
                     destination = escape_entity_prefixes(destination)
                     node[attribute] = destination.replace("(", r"\(").replace(")", r"\)")
+            if node.name in {"a", "img"} and node.get("title"):
+                node["title"] = escape_entity_prefixes(node["title"].replace("\\", "\\\\"))
         title = metadata.titles[0] if metadata.titles else "REA"
         header = yaml.safe_dump({"title": title, "url": canonical}, allow_unicode=True, sort_keys=False)
         markdown = converter.convert_soup(main).strip()

@@ -661,6 +661,32 @@ class WebsiteSearchChecks(unittest.TestCase):
             {"@type": "ListItem", "position": 2, "name": "Start here"},
         ])
 
+    def test_publish_collision_keeps_authored_sitemap_and_download(self):
+        for name in ("sitemap.xml", "examples/notes-example.zip"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                site = Path(directory)
+                target = site / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"authored")
+                stylesheet = site / "assets/styles.css"
+                stylesheet.parent.mkdir()
+                stylesheet.write_text("a { color: red; }")
+                example = site / "examples/notes-electron"
+                example.mkdir(parents=True)
+                for member in PREPARE.EXAMPLE_FILES:
+                    (example / member).write_bytes(b"sample")
+                with (
+                    patch.object(PREPARE, "prepare_images"),
+                    patch.object(PREPARE, "prepare_redirects"),
+                    patch.object(PREPARE, "prepare_search_images"),
+                    patch.object(PREPARE, "prepare_discovery"),
+                    patch.object(PREPARE, "prepare_markdown"),
+                    self.assertRaisesRegex(FileExistsError, name),
+                ):
+                    PREPARE.prepare_assets(site)
+                self.assertEqual(target.read_bytes(), b"authored")
+                self.assertEqual(stylesheet.read_text(), "a { color: red; }")
+
     def test_late_redirect_failure_leaves_no_partial_aliases(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -1650,6 +1676,12 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             (root / "website/guide.md").write_text(
                 f"[File]({repo}/blob/main/docs/read%20me.md)\n"
                 f"[Directory]({repo}/tree/main/docs)\n"
+                f"[Root]({repo}/tree/main)\n"
+                f"[Qualified root]({repo}/tree/refs/heads/main/)\n"
+                f"[Other ref]({repo}/blob/main-next)\n"
+                f"[Redirected root]({repo}/blob/main)\n"
+                f"[Redirected root with slash]({repo}/blob/main/)\n"
+                f"[Missing qualified file]({repo}/blob/refs/heads/main/)\n"
                 f"[Directory as blob]({repo}/blob/main/docs)\n"
                 f"[Literal slash after file]({repo}/blob/main/docs/read%20me.md/)\n"
                 f"[Encoded slash after file]({repo}/blob/main/docs/read%20me.md%2F)\n"
@@ -1657,6 +1689,7 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual(VERIFY.check_repository_links(root), [
+                f"website/guide.md: missing repository file: {repo}/blob/refs/heads/main/",
                 f"website/guide.md: missing repository file: {repo}/blob/main/docs",
                 f"website/guide.md: missing repository file: {repo}/blob/main/docs/read%20me.md/",
                 f"website/guide.md: missing repository file: {repo}/blob/main/docs/read%20me.md%2F",
@@ -1956,6 +1989,20 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 with self.subTest(separator=separator):
                     result = rewrite_edition_tags(root, page, source, {"code": "fr"})
                     self.assertEqual(result, prefix + 'href="../path/?a=1&amp;b=2">Go</a>')
+
+    def test_citation_urls_follow_their_sources_across_editions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            from website_references import html_references
+
+            root = Path(directory)
+            page = root / "website/public/guide/index.html"
+            page.parent.mkdir(parents=True)
+            for tag in ("blockquote", "q", "ins", "del"):
+                source = f'<{tag} cite="../evidence.pdf#page=3">Text</{tag}>'
+                self.assertEqual(html_references(source), ["../evidence.pdf#page=3"])
+                output = website_i18n.rewrite_edition_tags(root, page, source, {"code": "fr"})
+                self.assertIn('cite="../../evidence.pdf#page=3"', output)
+            self.assertEqual(html_references('<span cite="example">Text</span>'), [])
 
     def test_localized_link_skips_attribute_examples_in_quoted_text(self):
         from website_i18n import apply_edits, attribute_edit
@@ -2690,6 +2737,19 @@ class WebsiteTranslationChecks(unittest.TestCase):
             self.assertIn('src="../clip.mp4"', output)
             self.assertIn("https://example.org/cover.png", AUDIT.external_links(root).links)
             self.assertIn("index.html: missing local target: assets/figures/start.svg?v=2#frame", VERIFY.check_site(site)[3])
+
+    def test_refresh_figure_labels_are_required_before_publishing_an_edition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            page = root / "website/public/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<meta http-equiv="refresh" content="0; url=assets/figures/flow.svg#start">'
+                            '<meta http-equiv="refresh" content="0; url=https://example.org/other.svg">')
+            template = [polib.POEntry(msgctxt="figure:" + name, msgid="Start")
+                        for name in ("flow.svg", "other.svg")]
+            keys = required_messages(root, page, template, runtime_labels=[])
+            self.assertIn(("figure:flow.svg", "Start"), keys)
+            self.assertNotIn(("figure:other.svg", "Start"), keys)
 
     def test_linked_figures_require_translations_even_without_an_image_tag(self):
         with tempfile.TemporaryDirectory() as directory:
