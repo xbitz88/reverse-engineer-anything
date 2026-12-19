@@ -2089,6 +2089,20 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             self.assertEqual([e for e in errors if "[headers]" in e],
                              ["index.html: td[headers] requires a header in the same table: outer"] * 2)
 
+    def test_aria_owns_rejects_multiple_owners_and_self_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<div id="a" aria-owns="item a"></div><div id="b" aria-owns="item"></div>'
+                '<template><div aria-owns="other"></div></template>'
+                '<div aria-owns="other"></div><span id="item"></span><span id="other"></span>'
+            )
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([e for e in errors if "aria-owns" in e], [
+                "index.html: aria-owns references its own element: a",
+                "index.html: multiple aria-owns owners for: item",
+            ])
+
     def test_form_associations_resolve_after_later_controls_are_parsed(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -2714,6 +2728,16 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 )
                 self.assertEqual(output.split(">")[0].lower(), '<html lang="ar" dir="rtl"')
                 self.assertIn('<body dir="ltr">', output)
+
+    def test_twitter_url_tracks_the_published_edition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            page = root / "website/public/guide/index.html"
+            source = ('<meta name="Twitter:URL" content="https://rea.tools/guide/">'
+                      '<meta name="twitter:image" content="https://rea.tools/card.png">')
+            for metadata in (None, WEBSITE.PageMetadata()):
+                result = website_i18n.rewrite_edition_tags(root, page, source, {"code": "fr"}, metadata=metadata)
+                self.assertEqual(result, source.replace("/guide/", "/fr/guide/"))
 
     def test_edition_metadata_matches_head_tokens_case_insensitively(self):
         root = Path("project")
@@ -3714,6 +3738,22 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 self.assertIn(literal, output)
                 self.assertEqual(output.count(marker), 1)
                 self.assertLess(output.index(marker), output.index("</HEAD>"))
+
+    def test_fallback_notice_skips_main_inside_hidden_ancestor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            from bs4 import BeautifulSoup
+
+            root = Path(directory)
+            page = root / "website/public/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<html lang="en"><head></head><body><details class="language-picker"></details>'
+                            '<div hidden><section><main>Old</main></section></div>'
+                            '<main id="current">Current</main></body></html>')
+            inventory = [{"code": code, "name": code, "dir": "ltr"} for code in ("en", "fr")]
+            result = website_i18n.render_fallback(root, page, inventory[1], {"en"}, {}, inventory=inventory)
+            soup = BeautifulSoup(result, "html.parser")
+            self.assertIsNone(soup.select_one("[hidden] .translation-notice"))
+            self.assertEqual(soup.select_one("#current .translation-notice").text, FALLBACK_NOTICE)
 
     def test_translation_notice_skips_hidden_main_regions(self):
         from bs4 import BeautifulSoup
