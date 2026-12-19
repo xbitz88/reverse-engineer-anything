@@ -1416,6 +1416,19 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             snapshot = WEBSITE.collect_contributors()
         self.assertEqual(snapshot["contributors"], [{**person, "commits": 1}])
 
+    def test_contributor_avatar_matches_user_id_without_rejecting_app_images(self):
+        snapshot = json.loads((ROOT / "website/public/contributors/people.json").read_text())
+        person = snapshot["contributors"][0]
+        base = "https://avatars.githubusercontent.com"
+        other_id = person["id"] + 1
+        for path in (f"/u/{other_id}", f"/u/./{other_id}", f"/u/%2e/{other_id}", rf"/u\{other_id}"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "avatar"):
+                wrong = {**person, "avatar_url": f"{base}{path}?v=4"}
+                WEBSITE.checked_contributors({**snapshot, "contributors": [wrong]})
+        for path in (f"/u/{person['id']}?v=4", "/in/15368?v=4"):
+            record = {**person, "avatar_url": base + path}
+            WEBSITE.checked_contributors({**snapshot, "contributors": [record]})
+
     def test_contributor_profile_matches_login_and_keeps_app_urls(self):
         snapshot = json.loads((ROOT / "website/public/contributors/people.json").read_text())
         WEBSITE.checked_contributors(snapshot)
@@ -1910,6 +1923,40 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             (site / "zh-CN/guide-search.json").unlink()
             page.write_text('<html lang="zh-CN"><head><meta name="guide-search" content="../../guide-search.json"></head></html>')
             self.assertTrue(any("guide-search" in e for e in VERIFY.check_site(site)[3]))
+
+    def test_inline_svg_style_urls_are_checked_outside_templates(self):
+        from website_references import html_references
+
+        source = ('<svg><style>.icon { fill: url(missing.svg#paint) }</style>'
+                  '<style><![CDATA[.icon { fill: url(cdata.svg) }]]></style>'
+                  '<style>.icon { fill: <![CDATA[url(split.svg)]]> }</style></svg>'
+                  '<template><svg><style><![CDATA[.icon { fill: url(inert.svg) }]]></style></svg></template>')
+        references = ["missing.svg#paint", "cdata.svg", "split.svg"]
+        self.assertEqual(html_references(source, include_css=True), references)
+        self.assertEqual(html_references(source), [])
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(source)
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual(
+                [error for error in errors if "missing local target" in error],
+                [f"index.html: missing local target: {reference}" for reference in references],
+            )
+
+    def test_html_breakout_ends_an_unclosed_svg_stylesheet(self):
+        source = ('<svg><style>.icon { fill: url(css-missing.svg) }'
+                  '<p>https://rea.tools/page-missing.html</p>')
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(source)
+            errors = VERIFY.check_site(site)[3]
+        self.assertEqual(
+            [error for error in errors if "missing local target" in error],
+            [
+                "index.html: missing local target: https://rea.tools/page-missing.html",
+                "index.html: missing local target: css-missing.svg",
+            ],
+        )
 
     def test_blank_video_posters_are_not_current_page_references(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -3213,6 +3260,17 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 self.assertEqual((folder / "flow.svg").read_text(), source.replace("../shared", "../../../shared"))
                 self.assertEqual((folder / "../../../shared icons.svg").read_text(), sprite)
                 self.assertIn("Anfang" if code == "de" else "Start", (folder / "local.svg").read_text())
+
+    def test_localized_figure_links_reach_shared_downloads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            path = site / "assets/figures/chart.svg"
+            source = ('<svg><a href="../data%20set.csv?v=1#row">Download</a>'
+                      '<a xlink:href="../data.csv">Legacy</a><a href="#key">Key</a>'
+                      '<g xml:base="https://example.org/"><a href="data.csv">Remote</a></g></svg>')
+            document = website_i18n.Document(source, track_attribute_spans=True)
+            edits = website_i18n.figure_resource_edits(document, path, site, "fr", ())
+            self.assertEqual(website_i18n.apply_edits(source, list(edits)), source.replace("../data", "../../../data"))
 
     def test_localized_svg_images_still_resolve_to_shared_assets(self):
         with tempfile.TemporaryDirectory() as directory:
