@@ -64,6 +64,8 @@ def github_contents(repo, parts, source_route, *, requires_directory):
     if not parts:
         return None
     ref = parts[0]
+    if not ref:
+        raise InvalidLink(f"{label} has an empty ref")
     suffix = "/".join(parts)
     if namespace or not re.fullmatch(r"[0-9a-f]{40}", ref):
         scopes = (namespace,) if namespace else ("heads", "tags")
@@ -237,7 +239,8 @@ def probe_url(value):
     except (InvalidURL, InvalidLink) as error:
         return dict(result, status="broken", reason=f"Invalid URL: {error}")
     except ValueError as error:
-        return dict(result, status="broken" if "HTTP 404" in str(error) else "unknown", reason=str(error))
+        missing = re.search(r"\bHTTP (?:404|410)\b", str(error))
+        return dict(result, status="broken" if missing else "unknown", reason=str(error))
     except (HTTPException, OSError, URLError, TimeoutError, subprocess.TimeoutExpired) as error:
         return dict(result, status="unknown", reason=str(error))
 

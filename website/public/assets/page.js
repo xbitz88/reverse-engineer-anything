@@ -2,7 +2,13 @@ function headingLabel(heading) {
   for (let parent = heading.parentNode; parent; parent = parent.parentNode) {
     if (
       parent.nodeType === 1 &&
-      (parent.hidden || parent.getAttribute?.("aria-hidden") === "true")
+      (parent.hidden ||
+        parent.getAttribute?.("aria-hidden") === "true" ||
+        (parent.tagName === "DETAILS" &&
+          !parent.open &&
+          !Array.from(parent.children)
+            .find((child) => child.tagName === "SUMMARY")
+            ?.contains(heading)))
     )
       return "";
   }
@@ -204,7 +210,9 @@ function initializeSectionEnhancements(t) {
         selectedTop >= 0 &&
         selectedTop < window.innerHeight
           ? selected
-          : entries[entries.length - 1];
+          : window.scrollY > 0
+            ? entries[entries.length - 1]
+            : entries[0];
     }
     markCurrent(current.link);
   };

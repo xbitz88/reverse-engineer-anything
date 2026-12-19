@@ -356,6 +356,19 @@ class WebsiteLinkTransportChecks(unittest.TestCase):
             with patch.object(AUDIT, "github_api", return_value=release):
                 self.assertEqual(AUDIT.probe_url(asset + "?download=1")["status"], "ok")
 
+    def test_empty_github_refs_do_not_fall_back_to_the_default_branch(self):
+        for url in (
+            "https://github.com/example/project/blob//README.md",
+            "https://github.com/example/project/tree//docs",
+            "https://github.com/example/project/raw/refs/heads//guide.md",
+            "https://raw.githubusercontent.com/example/project/refs/tags//guide.md",
+        ):
+            with self.subTest(url=url), patch.object(AUDIT, "github_api", return_value=[]) as lookup:
+                report = AUDIT.probe_url(url)
+                self.assertEqual(report["status"], "broken")
+                self.assertIn("empty ref", report["reason"])
+                lookup.assert_not_called()
+
     def test_github_tree_routes_require_a_directory(self):
         sha = "a" * 40
         base = f"https://github.com/example/project/tree/{sha}"
@@ -447,6 +460,41 @@ class WebsiteXlinkReferenceChecks(unittest.TestCase):
         self.assertEqual(errors, [
             "website/guide.md: missing repository target: missing.svg#icon",
         ])
+
+
+class WebsiteLegacyBackgroundReferenceChecks(unittest.TestCase):
+    def test_legacy_background_attributes_reach_both_link_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            site.mkdir(parents=True)
+            (site / "index.html").write_text(
+                '<body background="missing-body.png">'
+                '<table background="missing-table.png">'
+                '<thead background="missing-head.png"><tr><th background="missing-header.png">H</th></tr></thead>'
+                '<tbody background="missing-body-group.png"><tr background="missing-row.png">'
+                '<td background="missing-cell.png">C</td></tr></tbody>'
+                '<tfoot background="missing-foot.png"><tr><td>F</td></tr></tfoot></table>'
+                '<table background="https://cdn.example.org/table.png"></table>'
+                '<div background="missing-div.png"></div>'
+                '<template><table background="missing-template.png"></table></template>'
+                '<svg><rect background="missing-svg.png"/></svg>'
+                '</body>',
+                encoding="utf-8",
+            )
+            errors = [error for error in VERIFY.check_site(site)[3] if "missing local target" in error]
+            links = AUDIT.external_links(root).links
+        self.assertEqual(errors, [
+            "index.html: missing local target: missing-body.png",
+            "index.html: missing local target: missing-table.png",
+            "index.html: missing local target: missing-head.png",
+            "index.html: missing local target: missing-header.png",
+            "index.html: missing local target: missing-body-group.png",
+            "index.html: missing local target: missing-row.png",
+            "index.html: missing local target: missing-cell.png",
+            "index.html: missing local target: missing-foot.png",
+        ])
+        self.assertEqual(list(links), ["https://cdn.example.org/table.png"])
 
 
 class WebsiteMarkdownReferenceChecks(unittest.TestCase):

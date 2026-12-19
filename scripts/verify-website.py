@@ -229,6 +229,7 @@ class HtmlReferences(PageMetadata):
         self.named_anchors = ()
         self.references = []
         self.duplicate_ids = []
+        self.invalid_ids = []
         self.canonicals = []
         self.lang = None
         self.direction = None
@@ -239,7 +240,7 @@ class HtmlReferences(PageMetadata):
         self.copy_targets = []
         self.aria_targets = []
         self.form_targets = []
-        self.header_ids = set()
+        self.header_ids = {}
         self.header_targets = []
         self.image_maps = set()
         self.image_map_targets = []
@@ -282,6 +283,10 @@ class HtmlReferences(PageMetadata):
         if tag == "a" and attributes.get("name"):
             self.has_named_anchors = True
         identifier = attributes.get("id")
+        if namespace == "html" and "id" in attributes and (
+            not identifier or re.search(r"[ \t\n\r\f]", identifier)
+        ):
+            self.invalid_ids.append(identifier or "")
         if identifier is not None:
             if identifier in self.ids:
                 self.duplicate_ids.append(identifier)
@@ -311,11 +316,13 @@ class HtmlReferences(PageMetadata):
                 self.image_maps.update(value for value in (identifier, attributes.get("name")) if value)
             if tag == "img" and (attributes.get("usemap") or "").startswith("#"):
                 self.image_map_targets.append(attributes["usemap"])
-            if tag == "th" and identifier:
-                self.header_ids.add(identifier)
+            if tag in ("td", "th"):
+                table = next((element for element in reversed(elements) if element[:2] == ("table", "html")), None)
+                if tag == "th" and identifier:
+                    self.header_ids[identifier] = table
             if tag in ("td", "th") and attributes.get("headers"):
                 for target in HTML_IDREF_TOKENS.findall(attributes["headers"]):
-                    self.header_targets.append((tag, target))
+                    self.header_targets.append((tag, target, table))
             if identifier and "popover" in attributes:
                 self.popover_ids.add(identifier)
             if "popovertarget" in attributes and (
@@ -328,15 +335,15 @@ class HtmlReferences(PageMetadata):
                 self.form_ids.add(identifier)
             if tag == "datalist" and identifier:
                 self.datalist_ids.add(identifier)
-            if tag in ("button", "fieldset", "input", "object", "output", "select", "textarea") and attributes.get("form"):
-                self.form_targets.append((f"{tag}[form]", attributes["form"]))
-            if tag == "label" and attributes.get("for"):
-                self.form_targets.append(("label[for]", attributes["for"]))
+            if tag in ("button", "fieldset", "input", "object", "output", "select", "textarea") and "form" in attributes:
+                self.form_targets.append((f"{tag}[form]", attributes["form"] or ""))
+            if tag == "label" and "for" in attributes:
+                self.form_targets.append(("label[for]", attributes["for"] or ""))
             if tag == "output" and attributes.get("for"):
                 for target in HTML_IDREF_TOKENS.findall(attributes["for"]):
                     self.form_targets.append(("output[for]", target))
-            if tag == "input" and attributes.get("list"):
-                self.form_targets.append(("input[list]", attributes["list"]))
+            if tag == "input" and "list" in attributes:
+                self.form_targets.append(("input[list]", attributes["list"] or ""))
         if "data-copy" in attributes:
             self.copy_targets.append(attributes["data-copy"] or "")
         if active := attributes.get("aria-activedescendant"):
@@ -394,7 +401,7 @@ def check_search_metadata(site, pages, unreadable=(), *, resolve_target=None):
             errors.append(f"{label}: needs lang={expected_language} and exactly one h1")
         if page.h1_count != 1:
             errors.append(f"{label}: needs exactly one h1")
-        if expected_language in ("ar", "fa") and not page.translation_fallback and page.direction != "rtl":
+        if expected_language in ("ar", "fa") and not page.translation_fallback and (page.direction or "").lower() != "rtl":
             errors.append(f"{label}: needs dir=rtl")
         if label in NOTES_FIXTURES and not page.noindex:
             errors.append(
@@ -654,6 +661,8 @@ def check_site(site):
                 checked = checked_reference(values[0], label, errors)
                 if checked is None or check_local_reference(path, label, *checked) != expected:
                     errors.append(f"{label}: guide-search must point to {expected.relative_to(site).as_posix()}")
+        for identifier in page.invalid_ids:
+            errors.append(f"{label}: invalid HTML ID {identifier!r}")
         for identifier in page.duplicate_ids:
             errors.append(f"{label}: duplicate ID {identifier!r}")
         for tag, attribute in page.empty_asset_attributes:
@@ -662,7 +671,9 @@ def check_site(site):
             if target not in page.ids:
                 errors.append(f"{label}: missing {attribute} target: {target}")
         for attribute, target in page.form_targets:
-            if target not in page.ids:
+            if not target.strip(" \t\n\r\f"):
+                errors.append(f"{label}: empty form association {attribute}")
+            elif target not in page.ids:
                 errors.append(f"{label}: missing form association {attribute}: {target}")
             elif attribute == "label[for]" and target in page.non_labelable_ids:
                 errors.append(f"{label}: form association {attribute} requires a labelable element: {target}")
@@ -670,11 +681,13 @@ def check_site(site):
                 errors.append(f"{label}: form association {attribute} requires a form: {target}")
             elif attribute == "input[list]" and target not in page.datalist_ids:
                 errors.append(f"{label}: form association {attribute} requires a datalist: {target}")
-        for tag, target in page.header_targets:
+        for tag, target, table in page.header_targets:
             if target not in page.ids:
                 errors.append(f"{label}: missing {tag}[headers] target: {target}")
             elif target not in page.header_ids:
                 errors.append(f"{label}: {tag}[headers] requires a header cell: {target}")
+            elif page.header_ids[target] is not table:
+                errors.append(f"{label}: {tag}[headers] requires a header in the same table: {target}")
         for target in page.image_map_targets:
             if target[1:] not in page.image_maps:
                 errors.append(f"{label}: missing image map: {target}")

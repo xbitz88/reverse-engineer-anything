@@ -449,6 +449,8 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
     def test_missing_contents_and_unavailable_github_probes_remain_distinct(self):
         cases = (
             (ValueError("gh: Not Found (HTTP 404)"), "broken"),
+            (ValueError("gh: Gone (HTTP 410)"), "broken"),
+            (ValueError("gh: Too Many Requests (HTTP 429)"), "unknown"),
             (ValueError("gh: Forbidden (HTTP 403)"), "unknown"),
             (subprocess.TimeoutExpired(["gh", "api"], 20), "unknown"),
         )
@@ -1697,6 +1699,27 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 self.assertFalse((site / "guides").exists())
                 self.assertEqual(existing.read_text(), "Authored edition")
 
+    def test_new_page_preserves_dangling_html_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            templates = root / "website/templates"
+            templates.mkdir(parents=True)
+            (templates / "page.html").write_text("<main>$title</main>")
+            inventory = [{"code": "en"}, {"code": "fr"}]
+            for route in ("demo", "fr/demo"):
+                page = site / route / "index.html"
+                page.parent.mkdir(parents=True, exist_ok=True)
+                page.symlink_to("reserved.html")
+                with patch.object(website_i18n, "languages", return_value=inventory), patch.object(
+                    WEBSITE, "shared_blocks", return_value={}
+                ), self.assertRaisesRegex(ValueError, "demo/index.html"):
+                    WEBSITE.new_page(root, "demo", "Demo", "Guide")
+                self.assertTrue(page.is_symlink())
+                self.assertFalse(page.with_name("reserved.html").exists())
+                page.unlink()
+                self.assertFalse((site / "demo/index.html").exists())
+
     def test_new_page_rejects_an_existing_markdown_download_before_writing(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1877,6 +1900,16 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                              "missing local target: missing.png", "robots.txt: authored crawl rules are missing"):
                 self.assertTrue(any(expected in error for error in errors), errors)
 
+    def test_html_ids_must_be_nonempty_and_free_of_ascii_whitespace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<div id></div><p id=""></p><p id="two words"></p><i id="a&#9;b"></i>'
+                '<template><p id="not active"></p></template><span id="a&nbsp;b"></span>'
+            )
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual(len([e for e in errors if "invalid HTML ID" in e]), 4)
+
     def test_blank_frame_sources_do_not_resolve_to_the_containing_page(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -2023,6 +2056,19 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 "index.html: missing aria-activedescendant target: option other",
             ])
 
+    def test_table_headers_must_belong_to_the_same_table(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<table><tr><th id="outer">Name</th><td headers="outer">'
+                '<table><tr><td headers="outer inner">Item</td><th id="inner">Value</th></tr></table>'
+                '</td><td headers="outer">Next</td></tr></table>'
+                '<table><tr><td headers="outer">Other</td></tr></table>'
+            )
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([e for e in errors if "[headers]" in e],
+                             ["index.html: td[headers] requires a header in the same table: outer"] * 2)
+
     def test_form_associations_resolve_after_later_controls_are_parsed(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -2035,6 +2081,20 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             self.assertEqual([e for e in errors if "form association" in e], [
                 "index.html: missing form association label[for]: gone",
                 "index.html: missing form association input[list]: missing",
+            ])
+
+    def test_empty_explicit_control_targets_are_distinct_from_omission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<form><label>Implicit<input></label><input form=""><label for>Broken</label>'
+                '<input list=" "><template><input form=""></template></form>'
+            )
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([e for e in errors if "form association" in e], [
+                "index.html: empty form association input[form]",
+                "index.html: empty form association label[for]",
+                "index.html: empty form association input[list]",
             ])
 
     def test_invalid_paths_do_not_hide_other_missing_links(self):
@@ -2978,6 +3038,15 @@ class WebsiteTranslationChecks(unittest.TestCase):
             self.assertIn("translation-notice", (output / "fr/index.html").read_text())
             self.assertIn('data-language="fr"', (output / "index.html").read_text())
 
+    def test_language_inventory_does_not_silently_replace_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "website/locales/languages.json"
+            path.parent.mkdir(parents=True)
+            path.write_text('[{"code":"en","name":"English","readme":"README.md","dir":"rtl","dir":"ltr"}]')
+            with self.assertRaisesRegex(ValueError, "languages.json.*duplicate.*dir"):
+                languages(root)
+
     def test_language_inventory_preserves_script_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -3294,6 +3363,18 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 self.assertEqual((folder / "../../../shared icons.svg").read_text(), sprite)
                 self.assertIn("Anfang" if code == "de" else "Start", (folder / "local.svg").read_text())
 
+    def test_localized_paint_templates_resolve_to_shared_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            path = site / "assets/figures/graph.svg"
+            source = ('<svg><defs><linearGradient href="../palette.svg#red"/>'
+                      '<radialGradient xlink:href="../palette.svg#blue"/>'
+                      '<pattern href="../patterns.svg#grid"/><pattern href="#local"/>'
+                      '<pattern href="https://example.org/grid.svg#grid"/></defs></svg>')
+            document = website_i18n.Document(source, track_attribute_spans=True)
+            edits = website_i18n.figure_resource_edits(document, path, site, "fr", ())
+            self.assertEqual(website_i18n.apply_edits(source, list(edits)), source.replace("../", "../../../"))
+
     def test_localized_figure_links_reach_shared_downloads(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -3331,6 +3412,24 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 path = output / "assets/localized" / code / "figures/flow.svg"
                 self.assertEqual(path.read_text(), source.replace("../chart", "../../../chart"))
                 self.assertEqual((path.parent / "../../../chart one.png").read_bytes(), b"shared")
+
+    def test_mixed_case_svg_labels_reach_catalog_and_edition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "website/public/assets/figures/chart.SvG"
+            path.parent.mkdir(parents=True)
+            path.write_text("<svg><text>Start</text></svg>")
+            key = ("figure:chart.SvG", "Start")
+            self.assertIsNotNone(website_i18n.source_catalog(root).find(key[1], msgctxt=key[0]))
+            output = root / "website/_site"
+            with (
+                patch.object(website_i18n, "languages", return_value=[{"code": "en"}, {"code": "fr"}]),
+                patch.object(website_i18n, "extract_catalogs", side_effect=self.inspect_empty_catalogs),
+                patch.object(website_i18n, "checked_catalog", return_value=({key: "Début"}, [])),
+            ):
+                build_translations(root, output)
+            self.assertEqual((output / "assets/localized/fr/figures/chart.SvG").read_text(),
+                             "<svg><text>Début</text></svg>")
 
     def test_figure_parse_is_shared_but_translations_stay_per_edition(self):
         with tempfile.TemporaryDirectory() as directory:
