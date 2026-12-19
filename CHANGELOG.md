@@ -18,6 +18,8 @@
 
 - Report a Bink 2 file that ends after the `KB2` magic as truncated with its available and required header byte counts.
 
+- Report truncated NSO segments with their file offset and available and required byte counts. [#21392](https://github.com/morluto/rea/pull/21392). Thanks @XiaoBinGan.
+
 - Report a cut ar member header as truncated and keep readable members in the partial inventory.
 
 - Report truncated NRO segments and assets with the required and available byte counts.
@@ -25,6 +27,8 @@
 - Report truncated MCUboot unprotected TLV headers with their required and available byte counts. [#21380](https://github.com/morluto/rea/pull/21380). Thanks @XiaoBinGan.
 
 - Translate separate website paragraphs when their optional closing tags are omitted.
+
+- Translate definition lists with omitted item end tags, including grouped descriptions. [#21403](https://github.com/morluto/rea/pull/21403). Thanks @XiaoBinGan.
 
 - Translate website list items when their optional closing tags are omitted. [#21356](https://github.com/morluto/rea/pull/21356). Thanks @XiaoBinGan.
 
@@ -35,6 +39,8 @@
 - Preserve sharing metadata and the document body when authored HTML uses `<head/>` or `<body/>`.
 
 - Pause showcase rotation while the page is hidden and resume from the same progress.
+
+- Keep the dinosaur demo playable while labels load or when they fail. [#21406](https://github.com/morluto/rea/pull/21406). Thanks @XiaoBinGan.
 
 - Keep browser shortcuts available when a showcase tab has focus. [#21365](https://github.com/morluto/rea/pull/21365). Thanks @2SinceJuly.
 
@@ -57,6 +63,8 @@
 - Report the available and required byte counts for truncated Image4 headers and values. [#21236](https://github.com/morluto/rea/pull/21236). Thanks @2SinceJuly.
 
 - Verify and localize responsive image preload candidates. [#21376](https://github.com/morluto/rea/pull/21376). Thanks @2SinceJuly.
+
+- Audit external asset links in published CSS files. [#21397](https://github.com/morluto/rea/pull/21397). Thanks @2SinceJuly.
 
 - Use portable CI for Lua bytecode changes and select macOS when affected tests need it.
 
@@ -82,9 +90,13 @@
 
 - Reuse verified scheduled qualification receipts from later artifact pages. [#21150](https://github.com/morluto/rea/pull/21150). Thanks @XiaoBinGan.
 
+- Include tests that use Vitest runtime mocks when a mocked module changes. [#21393](https://github.com/morluto/rea/pull/21393). Thanks @XiaoBinGan.
+
 - Run the Windows portable command regressions once in the capability job, saving the duplicate full-duplex test run.
 
 - Skip native MCP registration runs for changes confined to the Vitest project inventory.
+
+- Apply the local completeness enum check to constant tuples using their lexical bindings. [#21367](https://github.com/morluto/rea/pull/21367). Thanks @XiaoBinGan.
 
 - Keep firmware vector reads within the architecture’s address space and report coverage for the bytes actually read.
 
@@ -93,6 +105,8 @@
 - Verify portable Windows file digests concurrently to reduce package verification time on local drives and UNC shares.
 
 - Preserve browser shortcuts on in-page links and Back to top. [#21366](https://github.com/morluto/rea/pull/21366). Thanks @2SinceJuly.
+
+- Keep home navigation open and focus in place when using browser shortcuts. [#21408](https://github.com/morluto/rea/pull/21408). Thanks @XiaoBinGan.
 
 - Check shared sibling attributes once when ranking suggestions for desktop task drafts. [#21272](https://github.com/morluto/rea/pull/21272). Thanks @XiaoBinGan.
 
