@@ -1644,6 +1644,30 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 with self.subTest(message=message):
                     self.assertIn(f"{page.relative_to(site).as_posix()}: {message}", diagnostics)
 
+    def test_inline_svg_use_checks_the_selected_external_symbol(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            site.mkdir(parents=True)
+            missing_sprite = "https://raw.githubusercontent.com/morluto/rea/main/website/public/deleted.svg#icon"
+            (site / "index.html").write_text(
+                '<svg><use href="icons.svg#absent"/><use xlink:href="icons.svg#ok"/>'
+                '<use href="icons.svg#ok" xlink:href="icons.svg#ignored"/>'
+                '<use href="http://rea.tools/icons.svg#invalid"/>'
+                f'<use href="{missing_sprite}"/>'
+                '<foreignObject><use href="icons.svg#not-svg"/></foreignObject></svg>'
+                '<template><svg><use href="icons.svg#inert"/></svg></template>')
+            (site / "icons.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><symbol id="ok"/></svg>')
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([e for e in errors if "missing SVG fragment" in e],
+                             ["index.html: missing SVG fragment: icons.svg#absent"])
+            self.assertEqual([e for e in errors if "website URL must use" in e], [
+                "index.html: website URL must use https://rea.tools: http://rea.tools/icons.svg#invalid",
+            ])
+            self.assertEqual(VERIFY.check_repository_links(root), [
+                f"website/public/index.html: missing repository file: {missing_sprite}",
+            ])
+
     def test_svg_use_checks_symbols_in_other_local_files_after_parsing(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -1780,6 +1804,25 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             self.assertEqual(references, 2)
             self.assertEqual(errors.count("index.html: empty poster on <video>"), 3)
             self.assertIn("index.html: missing local target: missing.png", errors)
+
+    def test_widget_relationships_resolve_forward_ids_and_report_missing_panels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<button aria-controls="panel stale">Open</button>'
+                '<div role="listbox" aria-activedescendant="removed" aria-owns="option stale-option"></div>'
+                '<div role="listbox" aria-activedescendant="option"></div>'
+                '<div role="listbox" aria-activedescendant="option other"></div>'
+                '<div id="panel"></div><div role="option" id="option"></div>'
+                '<div role="option" id="other"></div>'
+                '<template><button aria-controls="inactive"></button></template>')
+            errors = VERIFY.check_site(site)[3]
+            self.assertEqual([e for e in errors if "missing aria-" in e], [
+                "index.html: missing aria-controls target: stale",
+                "index.html: missing aria-activedescendant target: removed",
+                "index.html: missing aria-owns target: stale-option",
+                "index.html: missing aria-activedescendant target: option other",
+            ])
 
     def test_form_associations_resolve_after_later_controls_are_parsed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -2978,11 +3021,67 @@ class WebsiteTranslationChecks(unittest.TestCase):
             self.assertEqual(polib.pofile(first).find("Read").msgstr, "Lire")
             self.assertEqual(polib.pofile(last).metadata["Language"], "de")
 
+    def test_svg_tspan_labels_preserve_positioning_and_protected_text(self):
+        source = ('<svg><text>Read <tspan x="10" dy="2">the guide</tspan>'
+                  '<tspan translate="no">ID</tspan></text></svg>')
+        units = list(website_i18n.figure_units(source, "guide.svg"))
+        self.assertEqual([key for key, _, _ in units], [
+            ("figure:guide.svg", "Read {ph0}the guide{ph1}{ph2}"),
+        ])
+        _, node, slots = units[0]
+        translated = website_i18n.restore_inline("Lire {ph0}le guide{ph1}{ph2}", slots)
+        self.assertEqual(source[:node.open_end] + translated + source[node.end_start:],
+                         source.replace("Read", "Lire").replace("the guide", "le guide"))
+
+    def test_catalog_accepts_self_closing_tspan_in_svg_labels(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            figure = root / "website/public/assets/figures/guide.svg"
+            figure.parent.mkdir(parents=True)
+            figure.write_text('<svg><text>Read<tspan dx="2"/> more</text></svg>')
+            template = website_i18n.source_catalog(root)
+            key = ("figure:guide.svg", "Read{ph0} more")
+            catalog = polib.POFile()
+            catalog.metadata = {"Language": "fr"}
+            catalog.append(polib.POEntry(msgctxt=key[0], msgid=key[1], msgstr="Lire{ph0} plus"))
+            messages, _ = checked_catalog(root, {"code": "fr"}, template, catalog=catalog)
+            self.assertEqual(messages[key], "Lire{ph0} plus")
+
     def test_figure_labels_respect_inherited_translation_exclusions(self):
         source = ('<svg><title>Diagram</title><g translate="NO"><g><text>Protocol</text></g></g>'
                   '<desc data-i18n-skip="">Evidence</desc><text>Results</text></svg>')
         keys = [key for key, _, _ in website_i18n.figure_units(source, "demo.svg")]
         self.assertEqual(keys, [("figure:demo.svg", "Diagram"), ("figure:demo.svg", "Results")])
+
+    def test_localized_use_keeps_sibling_symbols_and_rebases_shared_sprites(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            figures = root / "website/public/assets/figures"
+            figures.mkdir(parents=True)
+            sprite = '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="ok"><text>Start</text></symbol></svg>'
+            (figures.parent / "shared icons.svg").write_text(sprite)
+            (figures / "local.svg").write_text(sprite)
+            source = ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+                      '<use href="../shared%20icons.svg?v=1#ok"/><use xlink:href="../shared%20icons.svg#ok"/>'
+                      '<use href="local.svg#ok"/><use href="#inside"/><g id="inside"/>'
+                      '<use href="https://example.org/icons.svg#ok"/></svg>')
+            (figures / "flow.svg").write_text(source)
+            output = root / "website/_site"
+            inventory = [{"code": code} for code in ("en", "de", "fr")]
+            with (
+                patch.object(website_i18n, "languages", return_value=inventory),
+                patch.object(website_i18n, "extract_catalogs", side_effect=self.inspect_empty_catalogs),
+                patch.object(website_i18n, "checked_catalog", side_effect=[
+                    ({("figure:local.svg", "Start"): "Anfang"}, []), ({}, []),
+                ]),
+            ):
+                build_translations(root, output)
+            self.assertEqual((output / "assets/figures/flow.svg").read_text(), source)
+            for code in ("de", "fr"):
+                folder = output / "assets/localized" / code / "figures"
+                self.assertEqual((folder / "flow.svg").read_text(), source.replace("../shared", "../../../shared"))
+                self.assertEqual((folder / "../../../shared icons.svg").read_text(), sprite)
+                self.assertIn("Anfang" if code == "de" else "Start", (folder / "local.svg").read_text())
 
     def test_localized_svg_images_still_resolve_to_shared_assets(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -3950,6 +4049,20 @@ class WebsiteTranslationChecks(unittest.TestCase):
             self.assertIn(("runtime", "Pause"), keys)
             self.assertNotIn(("runtime", "Save"), keys)
             self.assertIn("Save", read_runtime(root))
+
+    def test_runtime_errors_identify_script_and_call_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = root / "website/public/assets/player/help.mjs"
+            script.parent.mkdir(parents=True)
+            prefix = 't("First");\n\nt("Second");\n'
+            script.write_text(prefix + 't(dynamic)')
+            with self.assertRaisesRegex(ValueError, r"assets/player/help\.mjs:4: use t\("):
+                read_runtime(root)
+            script.write_text(prefix + r't("Bad \x20 escape")')
+            with self.assertRaisesRegex(ValueError, r"assets/player/help\.mjs:4: invalid translation literal:") as error:
+                read_runtime(root)
+            self.assertIsInstance(error.exception.__cause__, json.JSONDecodeError)
 
     def test_runtime_literal_can_describe_a_translation_call(self):
         with tempfile.TemporaryDirectory() as directory:

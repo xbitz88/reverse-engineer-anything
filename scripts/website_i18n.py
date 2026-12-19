@@ -607,15 +607,19 @@ def runtime_units(root):
         source = path.read_text(encoding="utf-8")
         call_start = r"\bt\s*\("
         calls = list(re.finditer(call_start + r'(?:\s*("(?:[^"\\]|\\.)*")(?=\s*[,)]))?', source))
-        if any(call[1] is None for call in calls):
-            raise ValueError(f'{path.relative_to(site).as_posix()}: use t("one literal message", namedValues)')
         script = path.relative_to(site).as_posix()
         line = 1
         offset = 0
         for call in calls:
             line += source.count("\n", offset, call.start())
             offset = call.start()
-            yield script, json.loads(call[1]), "website/public/" + script, line
+            if call[1] is None:
+                raise ValueError(f'{script}:{line}: use t("one literal message", namedValues)')
+            try:
+                label = json.loads(call[1])
+            except json.JSONDecodeError as error:
+                raise ValueError(f"{script}:{line}: invalid translation literal: {error.msg}") from error
+            yield script, label, "website/public/" + script, line
 
 
 def read_runtime(root, page=None, *, units=None):
@@ -644,6 +648,13 @@ def document_runtime(root, page, document, units):
 
 def figure_units(source, name, *, document=None):
     """Yield gettext keys and source nodes for translatable SVG labels."""
+    def label_content(node):
+        return all(
+            not isinstance(child, Node) or child.tag == "!--"
+            or (child.tag == "tspan" and label_content(child))
+            for child in node.children
+        )
+
     context = "figure:" + name
     if document is None:
         document = Document(source)
@@ -651,7 +662,7 @@ def figure_units(source, name, *, document=None):
         if node.tag not in {"text", "title", "desc"} or skipped(node, protected=()):
             continue
         children = [child for child in node.children if isinstance(child, Node)]
-        if any(child.tag != "!--" for child in children):
+        if not label_content(node):
             continue
         if children:
             text, slots = unit_text(document, node)
@@ -802,7 +813,8 @@ def checked_catalog(root, language, template, strict=False, *, catalog=None):
         if slots:
             fragment = restore_inline(entry.msgstr, slots)
             try:
-                Document("<div>" + fragment + "</div>")
+                wrapper = "svg" if (entry.msgctxt or "").startswith("figure:") else "div"
+                Document(f"<{wrapper}>{fragment}</{wrapper}>")
             except ValueError as error:
                 raise ValueError(f"{path}: {entry.msgctxt}: invalid inline markup in {entry.msgid[:100]!r}: {error}") from error
         messages[key] = entry.msgstr.strip()
@@ -1110,9 +1122,10 @@ def render_fallback(root, path, language, page_languages, messages, suggestions=
     return source
 
 
-def figure_image_edits(document, path, site, output):
+def figure_resource_edits(document, path, site, code, figures):
+    output = site / localized_figure_path(path.relative_to(site), code)
     for node in document.nodes:
-        if node.tag not in ("image", "feimage"):
+        if node.tag not in ("image", "feimage", "use"):
             continue
         ancestor = node
         while ancestor and "xml:base" not in ancestor.attrs:
@@ -1123,7 +1136,8 @@ def figure_image_edits(document, path, site, output):
             value = node.attrs.get(name)
             if not value or value.lstrip().startswith("/"):
                 continue
-            target = relative_reference(value, path, output, site, (), "en", ())
+            localized = figures if node.tag == "use" else ()
+            target = relative_reference(value, path, output, site, (), code, localized)
             if target != value:
                 yield attribute_edit(node, name, target)
 
@@ -1172,22 +1186,21 @@ def build_translations(root, destination, finalize=None):
             output = staging / relative
             output.write_text(replace_language_markup(authored[path].source, root, relative, "en", page_languages[relative], suggestions, inventory=inventory), encoding="utf-8")
         figure_sources = {}
+        figure_routes = {path.relative_to(site).as_posix() for path in figure_paths}
         for path in figure_paths:
             source = path.read_text(encoding="utf-8")
             document = Document(source, track_attribute_spans=True)
-            relocated = site / localized_figure_path(path.relative_to(site), editions[0]["code"])
-            images = list(figure_image_edits(document, path, site, relocated))
+            resources = list(figure_resource_edits(document, path, site, editions[0]["code"], figure_routes))
             spans = [
                 (key, node.open_end, node.end_start, slots)
                 for key, node, slots in figure_units(source, path.name, document=document)
             ]
-            figure_sources[path] = source, spans, images
+            figure_sources[path] = source, spans, resources
         for language in editions:
             messages = catalogs[language["code"]]
             available = {relative for relative, codes in page_languages.items() if language["code"] in codes}
-            figures = set()
-            for path, (source, spans, images) in figure_sources.items():
-                edits = images + [
+            for path, (source, spans, resources) in figure_sources.items():
+                edits = resources + [
                     (start, end, restore_inline(messages[key], slots))
                     for key, start, end, slots in spans
                     if key in messages
@@ -1196,14 +1209,13 @@ def build_translations(root, destination, finalize=None):
                 output = staging / localized_figure_path(path.relative_to(site), language["code"])
                 output.parent.mkdir(parents=True, exist_ok=True)
                 output.write_text(translated, encoding="utf-8")
-                figures.add(path.relative_to(site).as_posix())
             for path, page in authored.items():
                 relative = path.relative_to(site).as_posix()
                 output = staging / localized_path(relative, language["code"])
                 output.parent.mkdir(parents=True, exist_ok=True)
                 rendered = (
                     render_page(
-                        root, path, language, messages, available, figures, page_languages[relative], suggestions,
+                        root, path, language, messages, available, figure_routes, page_languages[relative], suggestions,
                         runtime_labels=page.runtime_labels, inventory=inventory, authored=page,
                     )
                     if relative in available
