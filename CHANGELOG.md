@@ -56,6 +56,8 @@
 
 - Report a model file cut after the pickle protocol marker as truncated. [#21446](https://github.com/morluto/rea/pull/21446). Thanks @XiaoBinGan.
 
+- Report unindexed GGUF bytes before and between declared tensors and mark tensor-range coverage partial when those gaps are present. [#21706](https://github.com/morluto/rea/pull/21706). Thanks @PCTEJA.
+
 - Recognize explicit MCP client validators in parenthesized options, including objects with comparison expressions and trailing commas. [#21581](https://github.com/morluto/rea/pull/21581). Thanks @XiaoBinGan.
 
 - Report truncated NRO segments and assets with the required and available byte counts.
@@ -890,6 +892,8 @@
 - Keep authenticated Evidence when a target snapshot includes the entire retained bundle, saving repeated validation during export.
 
 - Keep original file digests when retrying a desktop checkpoint after a write failure. [#19844](https://github.com/morluto/rea/pull/19844). Thanks @ShuaixinHuang.
+
+- Withhold automatic cleanup retry guidance when closing a checkpoint would discard unsaved edits. [#20739](https://github.com/morluto/rea/pull/20739). Thanks @ShuaixinHuang.
 
 - Keep files in desktop state snapshots when a directory path follows a symlink before `..`. [#20889](https://github.com/morluto/rea/pull/20889). Thanks @mvanhorn.
 
