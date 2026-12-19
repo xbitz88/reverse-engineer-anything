@@ -248,6 +248,22 @@ class AgentPublishingChecks(unittest.TestCase):
             self.assertEqual(guide["title"], "Current")
             self.assertIn("Inactive", page.read_text())
 
+    def test_search_indexes_heading_image_alternatives_without_changing_markup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<html><head></head><body><main><h1><img src="title.png" alt="Quick start"></h1>'
+                            '<section id="keys"><h2>Press <img src="key.png" alt="Enter">'
+                            '<img hidden src="old.png" alt="Old"><img src="dot.png" alt=""></h2></section>'
+                            '</main></body></html>')
+            prepare_markdown(site)
+            guide, = json.loads((site / "guide-search.json").read_text())
+            self.assertEqual(guide["title"], "Quick start")
+            self.assertEqual(guide["sections"], [["Press Enter", "keys"]])
+            self.assertIn('alt="Quick start"', page.read_text())
+            self.assertIn("# Quick start", page.with_suffix(".md").read_text())
+
     def test_guide_index_terms_survive_inline_markup(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -475,6 +491,21 @@ class AgentPublishingChecks(unittest.TestCase):
                 self.assertEqual(list(markdown_references(content)), ["https://rea.tools/guides/demo/real"])
                 rendered = BeautifulSoup(MarkdownIt().render(content), "html.parser")
                 self.assertIn("Type [label](path) or ![alt](image.png).", rendered.get_text())
+
+    def test_exported_prose_retains_network_paths_and_dot_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            sample = r"Use \\server\share or C:\.config\#archive"
+            page.write_text('<html><head></head><body><main><section class="article-section" id="paths">'
+                            f'<h2>Paths</h2><p>{sample}</p><pre>{sample}</pre></section></main></body></html>')
+            prepare_markdown(site)
+            payload = BeautifulSoup(page.read_text(), "html.parser").find(id="section-markdown")
+            for content in (page.with_suffix(".md").read_text(), json.loads(payload.string)["paths"]):
+                rendered = BeautifulSoup(MarkdownIt().render(content), "html.parser")
+                self.assertIn(sample, [p.get_text() for p in rendered.find_all("p")])
+                self.assertEqual(rendered.select_one("pre code").get_text(), sample + "\n")
 
     def test_markdown_prose_keeps_literal_tags_and_entity_examples(self):
         from website_references import parse_markdown

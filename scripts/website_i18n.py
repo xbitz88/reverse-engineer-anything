@@ -593,7 +593,8 @@ def runtime_units(root):
         yield "suggestion", text, "scripts/website_i18n.py", ""
     site = root / "website/public"
     assets = site / "assets"
-    for path in sorted(assets.rglob("*.js")):
+    scripts = (path for path in assets.rglob("*") if path.suffix in {".js", ".mjs"} and path.is_file())
+    for path in sorted(scripts):
         if path == assets / "i18n.js":
             continue
         source = path.read_text(encoding="utf-8")
@@ -602,8 +603,12 @@ def runtime_units(root):
         if len(calls) != len(re.findall(call_start, source)):
             raise ValueError(f'{path.relative_to(site).as_posix()}: use t("one literal message", namedValues)')
         script = path.relative_to(site).as_posix()
+        line = 1
+        offset = 0
         for call in calls:
-            yield script, json.loads(call[1]), "website/public/" + script, source.count("\n", 0, call.start()) + 1
+            line += source.count("\n", offset, call.start())
+            offset = call.start()
+            yield script, json.loads(call[1]), "website/public/" + script, line
 
 
 def read_runtime(root, page=None, *, units=None):
@@ -652,6 +657,7 @@ def source_catalog(root):
     catalog = polib.POFile(wrapwidth=88)
     catalog.metadata = {"Project-Id-Version": "REA website", "MIME-Version": "1.0", "Content-Type": "text/plain; charset=UTF-8", "Content-Transfer-Encoding": "8bit"}
     entries = {}
+    seen_locations = set()
 
     def add(context, text, slots, reference, line):
         key = context, text
@@ -661,7 +667,9 @@ def source_catalog(root):
             entries[key] = entry
             catalog.append(entry)
         occurrence = (reference, str(line))
-        if occurrence not in entries[key].occurrences:
+        location = key, occurrence
+        if location not in seen_locations:
+            seen_locations.add(location)
             entries[key].occurrences.append(occurrence)
 
     for path in reading_pages(site):
@@ -693,9 +701,10 @@ def unique_catalog_entries(catalog, path):
         yield key, entry
 
 
-def extract_catalogs(root, check=False, *, inspect_catalog=None):
+def extract_catalogs(root, check=False, *, inspect_catalog=None, inventory=None):
     """Refresh standard catalogs, preserving translations/comments and archiving removed text."""
-    inventory = languages(root)
+    if inventory is None:
+        inventory = languages(root)
     template = source_catalog(root)
     directory = root / "website/locales"
     target = directory / "messages.pot"
@@ -1067,7 +1076,12 @@ def render_fallback(root, path, language, page_languages, messages, suggestions=
     notice = messages.get(("runtime", FALLBACK_NOTICE), FALLBACK_NOTICE)
     translated = ("runtime", FALLBACK_NOTICE) in messages
     notice_lang, notice_dir = (code, language["dir"]) if translated else ("en", "ltr")
-    main = next(node for node in Document(source).nodes if node.tag == "main" and not node.in_template)
+    main = next((
+        node for node in Document(source).nodes
+        if node.tag == "main" and not node.in_template and "hidden" not in node.attrs
+    ), None)
+    if main is None:
+        raise ValueError(f"{relative}: expected a visible main for the translation notice")
     source = source[:main.open_end] + f'<aside class="container translation-notice" lang="{notice_lang}" dir="{notice_dir}">{escape(notice)}</aside>' + source[main.open_end:]
     return source
 
@@ -1077,8 +1091,14 @@ def build_translations(root, destination, finalize=None):
     site = root / "website/public"
     if destination.resolve() != (root / "website/_site").resolve():
         raise ValueError("Generated output must be website/_site")
-    template = extract_catalogs(root, check=True)
     inventory = languages(root)
+    catalogs = {}
+
+    def collect_messages(language, template, catalog):
+        messages, _ = checked_catalog(root, language, template, catalog=catalog)
+        catalogs[language["code"]] = messages
+
+    template = extract_catalogs(root, check=True, inspect_catalog=collect_messages, inventory=inventory)
     pages = reading_pages(site)
     editions = inventory[1:]
     figure_paths = sorted((site / "assets/figures").glob("*.svg")) if editions else []
@@ -1089,7 +1109,6 @@ def build_translations(root, destination, finalize=None):
         for route in routes:
             if (site / route).exists():
                 raise ValueError(f"Translation would overwrite website/public/{route.as_posix()}")
-    catalogs = {language["code"]: checked_catalog(root, language, template)[0] for language in editions}
     units = list(runtime_units(root))
     authored = {path: inspect_page_translation(root, path, template, units=units) for path in pages}
     page_languages = {

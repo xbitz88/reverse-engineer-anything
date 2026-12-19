@@ -32,7 +32,7 @@ def escape_markdown_label(text):
 
 class ReadingMarkdown(MarkdownConverter):
     def escape(self, text, parent_tags):
-        if text and ("a" in parent_tags or "[" in text or "]" in text):
+        if text and ("\\" in text or "[" in text or "]" in text):
             text = escape_markdown_label(text)
         text = super().escape(text, parent_tags)
         text = escape_entity_prefixes(text)
@@ -143,9 +143,11 @@ def index_guide(site, path, soup, main, indexes):
         return ""
 
     def heading_text(node):
-        if node.select_one("br, [hidden]"):
+        if node.select_one("br, [hidden], img[alt]"):
             node = copy(node)
             remove_hidden_descendants(node)
+            for image in node.select("img[alt]"):
+                image.replace_with(image["alt"])
             for line_break in node.find_all("br"):
                 line_break.replace_with(" ")
         return " ".join(node.get_text().split())
