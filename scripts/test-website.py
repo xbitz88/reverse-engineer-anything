@@ -1512,6 +1512,34 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
                 self.assertEqual(failure.exception.code, 2)
                 extract.assert_not_called()
 
+    def test_bad_workflow_does_not_hide_duplicate_publishers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workflows = root / ".github/workflows"
+            workflows.mkdir(parents=True)
+            (workflows / "broken.yml").write_text("jobs: [")
+            for name in ("extra.yaml", "website-pages.yml"):
+                (workflows / name).write_text("jobs: {ship: {steps: [{uses: actions/deploy-pages@v4}]}}")
+            errors = VERIFY.check_publisher(root)
+            self.assertIn("broken.yml", errors[0])
+            self.assertTrue(any("extra.yaml" in error and "website-pages.yml" in error for error in errors))
+
+    def test_publisher_check_distinguishes_unreadable_from_empty_scans(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workflows = root / ".github/workflows"
+            workflows.mkdir(parents=True)
+            path = workflows / "broken.yml"
+            path.write_text("jobs: [")
+            errors = VERIFY.check_publisher(root)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("Cannot check publisher in .github/workflows/broken.yml", errors[0])
+
+            path.write_text("jobs: {}")
+            self.assertEqual(VERIFY.check_publisher(root), [
+                "Pages must have one publisher, website-pages.yml; found: none",
+            ])
+
     def test_publisher_check_distinguishes_steps_from_run_text(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -2992,6 +3020,18 @@ class WebsiteTranslationChecks(unittest.TestCase):
             for label, line in (("Read this", "1"), ("Overview", "2")):
                 entry = catalog.find(label, msgctxt="page:index.html")
                 self.assertEqual(entry.occurrences, [("website/public/index.html", line)])
+
+    def test_malformed_placeholder_identifies_catalog_and_message(self):
+        entry = polib.POEntry(msgctxt="page:guide", msgid="Items {count}", msgstr="Articles {count")
+        catalog = polib.POFile()
+        catalog.metadata = {"Language": "fr"}
+        catalog.append(entry)
+        with self.assertRaisesRegex(ValueError, "messages.po.*page:guide.*Items") as raised:
+            checked_catalog(Path("."), {"code": "fr"}, [entry], catalog=catalog)
+        parser_message = "expected '}' before end of string"
+        self.assertIn(parser_message, str(raised.exception))
+        self.assertIsInstance(raised.exception.__cause__, ValueError)
+        self.assertEqual(str(raised.exception.__cause__), parser_message)
 
     def test_catalog_rejects_empty_format_specs_that_leave_raw_placeholders(self):
         with tempfile.TemporaryDirectory() as directory:
