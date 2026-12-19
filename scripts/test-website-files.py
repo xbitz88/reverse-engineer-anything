@@ -23,6 +23,36 @@ I18N = load_script("website_i18n")
 
 
 class WebsiteTemplateStructureChecks(unittest.TestCase):
+    def test_popover_controls_require_live_target_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<button popovertarget="missing">Open</button>'
+                '<input type="BUTTON" popovertarget="inert">'
+                '<input type="SUBMIT" popovertarget="missing-submit">'
+                '<input type="RESET" popovertarget="missing-reset">'
+                '<input type="IMAGE" popovertarget="missing-image">'
+                '<button popovertarget="ordinary">Ordinary</button><div id="ordinary"></div>'
+                '<button popovertarget>Empty</button>'
+                '<button popovertarget="">Empty value</button><div popover id=""></div>'
+                '<button popovertarget="menu">Menu</button><div popover id="menu"></div>'
+                '<input type="reset" popovertarget="menu">'
+                '<template><div popover id="inert"></div><button popovertarget="ignored"></button></template>'
+                '<input type="text" popovertarget="unused"><div popovertarget="unused"></div>',
+                encoding="utf-8",
+            )
+            errors = VERIFY.check_site(site)[3]
+        self.assertEqual([error for error in errors if "popovertarget" in error], [
+            "index.html: missing popovertarget target: missing",
+            "index.html: missing popovertarget target: inert",
+            "index.html: missing popovertarget target: missing-submit",
+            "index.html: missing popovertarget target: missing-reset",
+            "index.html: missing popovertarget target: missing-image",
+            "index.html: popovertarget requires a popover element: ordinary",
+            "index.html: empty popovertarget",
+            "index.html: empty popovertarget",
+        ])
+
     def test_explicit_labels_require_labelable_html_targets(self):
         with tempfile.TemporaryDirectory() as directory:
             site = Path(directory)
@@ -42,6 +72,24 @@ class WebsiteTemplateStructureChecks(unittest.TestCase):
         self.assertEqual([error for error in errors if "form association" in error], [
             f"index.html: form association label[for] requires a labelable element: {target}"
             for target in ("panel", "secret", "drawing", "first-invalid")
+        ])
+
+    def test_output_for_requires_live_element_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<output for="missing&#9;also-missing">Total</output>'
+                '<input id="quantity" value="2"><output id="result" for="quantity">2</output>'
+                '<output for="missing&#10;quantity">Mixed</output>'
+                '<input id="route&nbsp;hint"><output for="route&nbsp;hint">Hint</output>'
+                '<template><output for="inert">Inert</output></template>',
+                encoding="utf-8",
+            )
+            errors = VERIFY.check_site(site)[3]
+        self.assertEqual([error for error in errors if "form association" in error], [
+            "index.html: missing form association output[for]: missing",
+            "index.html: missing form association output[for]: also-missing",
+            "index.html: missing form association output[for]: missing",
         ])
 
     def test_accessible_names_and_descriptions_require_live_element_ids(self):
